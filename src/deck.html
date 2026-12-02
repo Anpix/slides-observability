@@ -126,8 +126,9 @@ button.pill:hover,button.pill:focus-visible{background:color-mix(in srgb,current
 #s-intro3 .crawl-in .ep1{text-align:center;letter-spacing:.14em;white-space:nowrap;margin-bottom:0}
 #s-intro3 .crawl-in .vazio{margin:0}
 #s-intro3 .crawl-in .riscado{color:inherit}
-#s-intro3 .crawl-in .riscado .mao{font-size:52px;bottom:70%}
-.slide.on#s-intro3 .riscado svg path{animation-delay:15s}
+#s-intro3 .crawl-in .riscado .mao{font-size:84px;bottom:58%}
+.slide.on#s-intro3 .riscado svg path{animation-name:aTraco3;animation-delay:15s}
+@keyframes aTraco3{0%{stroke-dashoffset:1;opacity:0}1%{opacity:.95}100%{stroke-dashoffset:0;opacity:.95}}
 .slide.on#s-intro3 .riscado svg path+path{animation-delay:15.25s}
 .slide.on#s-intro3 .mao i{animation-delay:calc(15.6s + var(--i)*.17s)}
 #s-intro3 .crawl-in .tag{font-size:30px;letter-spacing:.08em;background:#e6dc50;color:#0b1020;margin-bottom:40px}
@@ -422,7 +423,7 @@ body.fs #notes{bottom:0}
       <h3>Tudo verde,<br>e o usuário esperando</h3>
       <p class="vazio" aria-hidden="true">&nbsp;</p>
       <p>Eram 14h02. O deploy da versão 2.3.0 do 7vote tinha acabado de passar, sem nenhum erro.</p>
-      <p>Os painéis continuaram verdes. CPU, memória e health check, tudo normal. Nenhum alerta.</p>
+      <p>Os painéis continuaram verdes.<br>CPU, memória e health check,<br>tudo normal e nenhum alerta.</p>
       <p>Três minutos depois, uma mensagem chegou no suporte: a igreja tinha sido atualizada no EntityAdministration, mas o 7vote continuava mostrando os dados antigos.</p>
     </div>
   </div>
