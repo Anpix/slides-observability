@@ -22,13 +22,126 @@ function fit(){
 }
 const ro = new ResizeObserver(fit); ro.observe(document.body); ro.observe(bar); ro.observe(notesEl);
 
+/* ================= fundo de estrelas ("Start Wars") ================= */
+// Três camadas de estrelas desenhadas uma vez em canvas e usadas como imagem de fundo do palco.
+// Cada camada desliza para a esquerda numa velocidade (paralaxe). Na capa a deriva é mais rápida;
+// na troca de slide as estrelas aceleram por um instante, como um salto pelo espaço.
+// O loop só muda transform/opacity; com "reduzir movimento" o céu fica parado.
+const stars = (() => {
+  const W = 1920, H = 1080;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const SPEED = [7, 13, 24];            // px/s de cada camada na deriva normal
+  const CAPA = 4;                        // multiplicador na capa
+  const WARP = 90, WARP_MS = 1100;       // pico do salto e duração
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const TINT = ['#ffffff', '#ffffff', '#ffffff', '#cfe6ff', '#cfe6ff', '#e2d6ff', '#ffe2cc'];
+  const canvas = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return [c, c.getContext('2d')]; };
+  function layer(n, rMin, rMax, aMin, aMax, glow){
+    const [c, g] = canvas();
+    for (let i = 0; i < n; i++){
+      const x = rnd() * W, y = rnd() * H, r = rMin + rnd() * (rMax - rMin), a = aMin + rnd() * (aMax - aMin);
+      const col = TINT[Math.floor(rnd() * TINT.length)];
+      for (const dx of [0, x < 12 ? W : x > W - 12 ? -W : null]){ // repete na borda para emendar sem corte
+        if (dx === null) continue;
+        const px = x + dx;
+        g.globalAlpha = a;
+        if (glow){
+          const gr = g.createRadialGradient(px, y, 0, px, y, r * 4);
+          gr.addColorStop(0, col); gr.addColorStop(.25, col + '88'); gr.addColorStop(1, col + '00');
+          g.fillStyle = gr; g.beginPath(); g.arc(px, y, r * 4, 0, 7); g.fill();
+        }
+        g.fillStyle = col; g.beginPath(); g.arc(px, y, r, 0, 7); g.fill();
+      }
+    }
+    return c.toDataURL('image/png');
+  }
+  function streaks(n){
+    const [c, g] = canvas();
+    for (let i = 0; i < n; i++){
+      const x = rnd() * W, y = rnd() * H, len = 120 + rnd() * 380, w = .8 + rnd() * 1.6;
+      const col = TINT[Math.floor(rnd() * TINT.length)];
+      const gr = g.createLinearGradient(x, 0, x + len, 0);
+      gr.addColorStop(0, col); gr.addColorStop(1, col + '00');
+      g.globalAlpha = .35 + rnd() * .5; g.fillStyle = gr;
+      g.fillRect(x, y - w / 2, len, w);
+      if (x + len > W) g.fillRect(x - W, y - w / 2, len, w);
+    }
+    return c.toDataURL('image/png');
+  }
+
+  const box = document.createElement('div');
+  box.id = 'stars'; box.setAttribute('aria-hidden', 'true');
+  vp.prepend(box);   // camada na tela inteira, atrás do palco: o fundo não corta em cima nem embaixo
+  const imgs = [layer(520, .35, .8, .2, .55), layer(150, .7, 1.25, .45, .85), layer(28, 1.2, 1.9, .7, 1, true), streaks(110)];
+  const els = imgs.map((src, k) => {
+    const i = document.createElement('i');
+    i.className = k === 3 ? 'warp' : 's' + (k + 1);
+    i.style.backgroundImage = `url(${src})`;
+    box.appendChild(i);
+    return i;
+  });
+  const pos = [0, 0, 0, 0];
+  let K = 1, TW = W;                       // escala (px da tela por px do palco) e largura de um ladrilho
+  function size(){
+    // a faixa de estrelas tem a altura do palco (16:9) e vai de ponta a ponta na largura;
+    // se a tela for mais alta que 16:9, sobra preto em cima e embaixo, como o corte do cinema
+    const h = vp.clientHeight || H, w = vp.clientWidth || W;
+    const sc = Math.min(w / W, h / H), bh = H * sc;
+    K = sc; TW = W * sc;
+    box.style.top = ((h - bh) / 2) + 'px'; box.style.height = bh + 'px';
+    els.forEach(i => { i.style.width = (w + TW) + 'px'; i.style.backgroundSize = TW + 'px ' + bh + 'px'; });
+  }
+  new ResizeObserver(size).observe(vp); size();
+  let base = 1, target = 1, warpAt = -1e9, dir = 1, last = 0, raf = 0;
+
+  function frame(t){
+    raf = 0;
+    const dt = Math.min(.05, (t - (last || t)) / 1000); last = t;
+    base += (target - base) * Math.min(1, dt * 1.5);
+    const p = (t - warpAt) / WARP_MS;
+    // sobe rápido (30%) e desacelera devagar
+    const w = p < 0 || p > 1 ? 0 : p < .3 ? Math.sin(p / .3 * Math.PI / 2) : Math.pow((1 - p) / .7, 2);
+    const mult = base + WARP * w;
+    for (let k = 0; k < 4; k++){
+      const v = (k < 3 ? SPEED[k] : SPEED[2] * 1.6) * (k < 3 ? mult : WARP * w) * K;
+      pos[k] = (pos[k] + v * dt * dir) % TW;
+      if (pos[k] < 0) pos[k] += TW;
+      els[k].style.transform = `translate3d(${-pos[k]}px,0,0)`;
+    }
+    els[3].style.opacity = Math.min(1, w * 1.4).toFixed(3);
+    if (p > 1 && dir < 0) dir = 1; // depois de voltar um slide, a deriva segue para a esquerda
+    if (!reduce.matches) raf = requestAnimationFrame(frame);
+  }
+  function start(){ if (!raf && !reduce.matches){ last = 0; raf = requestAnimationFrame(frame); } }
+  reduce.addEventListener?.('change', () => { if (reduce.matches) els[3].style.opacity = 0; start(); });
+  start();
+  return {
+    // chamado pelo go(): velocidade do slide atual e, se trocou de slide, o salto
+    slide(i, jumpDir){
+      target = i === 0 ? CAPA : 1;
+      if (i === 0 && !jumpDir) base = CAPA;
+      if (jumpDir && !reduce.matches){ warpAt = performance.now(); dir = jumpDir; }
+    },
+  };
+})();
+
 /* ================= navegação ================= */
 function go(i, opts = {}){
   i = Math.max(0, Math.min(N - 1, i));
   const changed = i !== cur;
+  if (changed && !opts.boot){
+    const prev = slides[cur], back = i < cur;
+    stage.classList.toggle('back', back);
+    prev.classList.add('out');
+    clearTimeout(prev._out); prev._out = setTimeout(() => prev.classList.remove('out'), 600);
+    stars.slide(i, back ? -1 : 1);
+  } else stars.slide(i, 0);
   slides.forEach((s, k) => { s.classList.toggle('on', k === i); s.setAttribute('aria-hidden', k !== i); if (k === i) s.removeAttribute('inert'); else s.setAttribute('inert', ''); });
   cur = i;
-  $('#count').innerHTML = `<b>${slides[i].dataset.n}</b> / 23`;
+  try { intro.sync(slides[i].id === 's-intro3'); } catch (e) {}
+  document.body.classList.toggle('crawlbg', slides[i].classList.contains('crawlslide'));
+  $('#count').innerHTML = `<b>${slides[i].dataset.n}</b> / 29`;
   $('#prev').disabled = i === 0; $('#next').disabled = i === N - 1;
   try { history.replaceState(null, '', '#slide-' + (i + 1)); } catch (e) {}
   renderNotes();
@@ -36,7 +149,66 @@ function go(i, opts = {}){
   if ((changed || opts.boot) && timerHook) timerHook.onSlide(opts.boot);
   if (changed && !opts.remote) userAct();
 }
+/* ================= abertura do caso: estrelas escondidas no início e música (só no apresentador) ================= */
+const intro = (() => {
+  let au = null, starsT = null, playT = null, fadeT = null, muted = false, pub = false;
+  try { muted = localStorage.getItem('obs-music-muted') === '1'; pub = localStorage.getItem('obs-music-public') === '1'; } catch (e) {}
+  // onde toca: no apresentador sempre; nas telas de quem acompanha só se o apresentador liberar para o público
+  function allowed(){ try { return mode === 'apresentador' || (mode === 'acompanhar' && !!S.live && S.live.audience === true); } catch (e) { return false; } }
+  function label(){
+    const b = document.getElementById('tmMusic'); if (b) { b.textContent = muted ? 'Música: desligada' : 'Música: ligada'; b.setAttribute('aria-pressed', muted ? 'true' : 'false'); }
+    const c = document.getElementById('tmAud'); if (c) { c.textContent = pub ? 'Som: apresentador + público' : 'Som: só apresentador'; c.setAttribute('aria-pressed', pub ? 'true' : 'false'); }
+  }
+  function audio(){ if (!au) { au = document.getElementById('introAudio'); } return au; }
+  function start(){
+    if (!allowed()) return;
+    const a = audio(); if (!a) return;
+    clearInterval(fadeT); a.pause(); a.currentTime = 0; a.volume = 1; a.muted = muted;
+    // a música entra junto com o logo (8 s depois do início do slide)
+    playT = setTimeout(() => { if (!allowed()) return; try { const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }, 8000);
+  }
+  function stop(){
+    clearTimeout(playT);
+    const a = au; if (!a || a.paused) return;
+    clearInterval(fadeT);
+    fadeT = setInterval(() => { a.volume = Math.max(0, a.volume - 0.1); if (a.volume <= 0.001) { clearInterval(fadeT); a.pause(); a.currentTime = 0; a.volume = 1; } }, 140);
+  }
+  function toggle(){
+    muted = !muted;
+    try { localStorage.setItem('obs-music-muted', muted ? '1' : '0'); } catch (e) {}
+    if (au) au.muted = muted;
+    label();
+  }
+  function togglePub(){
+    pub = !pub;
+    try { localStorage.setItem('obs-music-public', pub ? '1' : '0'); } catch (e) {}
+    label();
+    try { pushLive(); } catch (e) {}
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('#tmMusic'); if (b) { toggle(); b.blur(); return; }
+    const c = e.target.closest('#tmAud'); if (c) { togglePub(); c.blur(); }
+  });
+  label();
+  return {
+    sync(on){
+      clearTimeout(starsT);
+      document.body.classList.toggle('nostars', on);
+      if (on) { starsT = setTimeout(() => document.body.classList.remove('nostars'), 7000); start(); }
+      else stop();
+    },
+    refresh: label,
+    audience: () => pub,
+  };
+})();
+
 function step(d){ go(cur + d); }
+// abertura do caso: quando o texto termina de subir, avança sozinho (só indo para frente e fora do modo Acompanhar)
+document.addEventListener('animationend', e => {
+  if (e.animationName !== 'crawl3' || !slides[cur] || slides[cur].id !== 's-intro3') return;
+  if (mode === 'acompanhar' || stage.classList.contains('back')) return;
+  setTimeout(() => { if (slides[cur] && slides[cur].id === 's-intro3') step(1); }, 400);
+});
 $('#prev').onclick = () => step(-1);
 $('#next').onclick = () => step(1);
 document.addEventListener('keydown', e => {
@@ -289,23 +461,27 @@ function setMode(m, quiet){
   if (S.owner && (m === 'apresentador') !== (was === 'apresentador')) pushLive(true);
   if (S.room) S.room.presence({ mode: m }).catch(() => {});
 }
-$$('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+$$('[data-mode]').forEach(b => b.onclick = () => { if (b.dataset.mode === 'apresentador') S.bootPassive = false; setMode(b.dataset.mode); });
 $('#backBtn').onclick = () => setMode('acompanhar');
 
 // qualquer ação local do usuário
 function userAct(){
   if (applying) return;
   if (mode === 'acompanhar') { setMode('livre', true); toast('Você saiu do apresentador. Use “Voltar para o apresentador” para seguir de novo.'); }
-  if (mode === 'apresentador') pushLive();
+  if (mode === 'apresentador') { S.bootPassive = false; pushLive(); }
 }
 
 // apresentador: grava o estado (uma escrita por vez, sempre o mais novo)
 let inFlight = false, pending = null;
-function snapshot(presenting){ const mods = {}; for (const k in MOD) mods[k] = MOD[k].get(); const T = timerHook ? timerHook.T : {}; return { slide: cur, mods, presenting, at: Date.now(), startedAt: T.startedAt ?? null, slideAt: T.slideAt ?? null }; }
+function snapshot(presenting){ const mods = {}; for (const k in MOD) mods[k] = MOD[k].get(); const T = timerHook ? timerHook.T : {}; return { slide: cur, mods, presenting, at: Date.now(), startedAt: T.startedAt ?? null, slideAt: T.slideAt ?? null, audience: intro.audience(), by: DEV }; }
 let lastPush = 0;
+// cada aba tem um id; o estado ao vivo diz quem está apresentando, para um segundo aparelho do dono não derrubar a apresentação
+const DEV = Math.random().toString(36).slice(2, 10);
 function pushLive(){
   if (!S.owner || !S.db) return;
   if (!S.liveLoaded) { S.pushWaiting = true; return; }
+  const other = !!(S.live && S.live.presenting && S.live.by && S.live.by !== DEV);
+  if (other && (mode !== 'apresentador' || S.bootPassive)) return;   // outro aparelho está apresentando: não sobrescreve nem encerra
   lastPush = Date.now();
   pending = snapshot(mode === 'apresentador');
   if (inFlight) return;
@@ -344,18 +520,19 @@ let followers = 0;
 /* ================= timer do apresentador =================
    Só o horário de início fica salvo (live/state.startedAt, e localStorage para offline).
    O tempo é sempre "relógio desta máquina − startedAt"; nada conta no servidor.
-   Tempos previstos por slide vêm do roteiro (29,5 min; o 13b é reserva e fica fora da conta). */
+   Tempos previstos por slide vêm do roteiro (29,5 min; o slide 17 é reserva e fica fora da conta). */
 const timer = (() => {
-  const PLAN = { '1': 30, '2': 30, '3': 90, '4': 60, '5': 60, '6': 90, '7': 60, '8': 90, '9': 90, '10': 90, '11': 30, '12': 90, '13': 150, '13b': 0, '14': 90, '15': 90, '16': 60, '17': 90, '18': 90, '19': 60, '20': 180, '21': 60, '22': 60, '23': 30 };
-  const RESERVE = { '13b': 60 };
+  const PLAN = { '1': 30, '2': 30, '3': 40, '4': 90, '5': 60, '6': 60, '7': 90, '8': 60, '9': 15, '10': 90, '11': 90, '12': 90, '13': 30, '14': 15, '15': 90, '16': 150, '17': 0, '18': 90, '19': 90, '20': 60, '21': 90, '22': 15, '23': 90, '24': 60, '25': 180, '26': 60, '27': 60, '28': 30 };
+  const RESERVE = { '17': 60 };
   const ns = slides.map(s => s.dataset.n);
+  const PIL = {}; [9, 10, 11, 12, 13].forEach(n => PIL[n] = 'pm'); [14, 15, 16, 17, 18, 19, 20].forEach(n => PIL[n] = 'pt'); [22, 23, 24].forEach(n => PIL[n] = 'pl');
   const budget = ns.map(n => PLAN[n] || 0);
   const start = []; let acc = 0; budget.forEach((b, i) => { start[i] = acc; acc += b; });
   const TOTAL = acc;
   const T = { startedAt: null, slideAt: null };
   const mmss = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const el = $('#tm'), track = $('#tmTrack');
-  track.innerHTML = ns.map((n, i) => budget[i] ? `<button type="button" class="sg" data-i="${i}" style="--w:${budget[i]}" title="Ir para o slide ${n} · ${mmss(budget[i])} · milestone em ${mmss(start[i] + budget[i])}" aria-label="Ir para o slide ${n}"><i class="f"></i><span>${n}</span></button>` : '').join('') + '<b id="tmNowM"></b>';
+  track.innerHTML = ns.map((n, i) => budget[i] ? `<button type="button" class="sg${PIL[n] ? ' ' + PIL[n] : ''}" data-i="${i}" style="--w:${budget[i]}" title="Ir para o slide ${n} · ${mmss(budget[i])} · milestone em ${mmss(start[i] + budget[i])}" aria-label="Ir para o slide ${n}"><i class="f"></i><span>${n}</span></button>` : '').join('') + '<b id="tmNowM"></b>';
   const segs = $$('#tmTrack .sg'), nowM = $('#tmNowM');
   track.addEventListener('click', e => { const sg = e.target.closest('.sg'); if (sg) { go(+sg.dataset.i); sg.blur(); } });
   $('#tmTotal').textContent = mmss(TOTAL);
@@ -387,7 +564,7 @@ const timer = (() => {
     segs.forEach(s => {
       const i = +s.dataset.i, f = s.firstChild;
       s.classList.toggle('done', on && i < cur);
-      s.classList.toggle('cur', on && i === cur);
+      s.classList.toggle('cur', i === cur);
       s.classList.remove('c1', 'c2', 'c3', 'over');
       if (on && i === cur) {
         f.style.width = Math.min(100, r * 100) + '%';
@@ -397,7 +574,7 @@ const timer = (() => {
     nowM.hidden = !on;
     nowM.style.left = Math.min(100, el_ / TOTAL * 100) + '%';
   }
-  function changed(){ keep(); render(); if (mode === 'apresentador') pushLive(); }
+  function changed(){ keep(); render(); if (mode === 'apresentador') { S.bootPassive = false; pushLive(); } }
   $('#tmStart').onclick = () => { const t = Date.now(); T.startedAt = t; T.slideAt = t; changed(); };
   $('#tmReset').onclick = () => {
     const btn = $('#tmReset');
@@ -423,7 +600,9 @@ timerHook = timer;
 // notas do apresentador (só para quem pode ler notes/: o dono)
 function renderNotes(){
   if (notesEl.hidden) return;
-  const n = S.notes && S.notes[cur];
+  const cv = slides[cur].dataset.cover ? slides[cur].dataset.note : null;
+  const ni = slides.slice(0, cur + 1).filter(s => !s.dataset.cover).length - 1;
+  const n = cv || (S.notes && S.notes[ni]);
   $('#notesText').textContent = n || (S.notes ? 'Sem notas para este slide.' : 'Carregando as notas…');
   $('#notesSrc').textContent = `slide ${slides[cur].dataset.n}`;
 }
@@ -443,7 +622,10 @@ try { const c = JSON.parse(localStorage.getItem('obs-notes') || 'null'); if (Arr
         if (S.liveLoaded || (S.live && 'startedAt' in S.live)) timer.adopt(S.live || { startedAt: null });
       }
       if (!S.liveLoaded) { S.liveLoaded = true; if (S.pushWaiting) { S.pushWaiting = false; pushLive(); } }
-      if (!S.owner && !S.followDefaulted && S.live && S.live.presenting && mode === 'livre') { S.followDefaulted = true; setMode('acompanhar', true); }
+      // sempre que o apresentador começa a apresentar (ou o convidado entra com ele ao vivo), a tela do convidado passa a acompanhar sozinha
+      const presNow = !!(S.live && S.live.presenting);
+      if (!S.owner && presNow && !S.wasPresenting && mode === 'livre') setMode('acompanhar', true);
+      S.wasPresenting = presNow;
       if (S.live && !S.live.presenting && mode === 'acompanhar') setMode('livre', true);
       applyLive(); updateLive();
     }, () => { S.online = false; if (!S.liveLoaded) { S.liveLoaded = true; if (S.pushWaiting) { S.pushWaiting = false; pushLive(); } } updateLive(); });
@@ -458,7 +640,7 @@ try { const c = JSON.parse(localStorage.getItem('obs-notes') || 'null'); if (Arr
     const count = ps => { followers = (ps || []).filter(p => !p.isMe && p.presence && p.presence.mode === 'acompanhar').length; updateLive(); };
     try { room.onPeers(ps => count(Array.isArray(ps) ? ps : room.peers())); } catch (e) {}
   }
-  if (S.owner) setMode('apresentador', true);
+  if (S.owner) { S.bootPassive = true; setMode('apresentador', true); }
   updateLive();
 })();
 window.addEventListener('online', () => { if (mode === 'apresentador') pushLive(); });
