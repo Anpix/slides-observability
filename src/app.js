@@ -421,7 +421,7 @@ drawP95($('#p95a'), 1600, 520);
   const TR = [['14:02:11', 30.1], ['14:02:38', 30.1], ['14:02:24', 30.0], ['14:02:51', 30.0], ['14:02:17', 29.9], ['14:02:45', 29.9], ['14:02:33', 29.8]];
   $('#tlist').innerHTML = TR.map(([t, d], i) => `<button type="button" class="trow${i === 0 ? ' first' : ''}" data-i="${i}"><span class="tm">${t}</span><span><span style="display:block;font-size:19px;margin-bottom:6px">consume UpdatedEntity</span><span class="bb" style="width:${d / 30.1 * 100}%"></span></span><span class="du">${fmt(d, 1)} s</span></button>`).join('');
   // flame do trace de 30,1 s (ilustrativo): consulta sem índice estoura o timeout
-  const SP = [[0, 30100, 0, 'api-7vote · consume UpdatedEntity · 30,1 s · erro', 'err'], [20, 30080, 1, 'UpdatedEntityConsumer.Consume', ''], [40, 70, 2, 'UPDATE entidades', ''], [90, 29890, 2, 'npgsql · UPDATE votacoes · 30 s · timeout', 'hot'], [29900, 30060, 2, 'ROLLBACK', 'err']];
+  const SP = [[0, 30100, 0, 'api-7vote · consume UpdatedEntity · 30,1 s · erro', 'err'], [20, 30080, 1, 'UpdatedEntityConsumer.Consume', ''], [40, 70, 2, 'UPDATE entidades', ''], [90, 29890, 2, 'npgsql · UPDATE votacoes · 30 s · error', 'hot'], [29900, 30060, 2, 'ROLLBACK', 'err']];
   const FT = 30100;
   const FW = 890;
   $('#fl20').innerHTML = `<div style="position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;font:18px var(--mono);color:var(--mute)"><span>0</span><span>10 s</span><span>20 s</span><span>30 s</span></div>` +
