@@ -291,26 +291,26 @@ document.addEventListener('visibilitychange', () => anim.sync());
 // séries p95 (ilustrativas) 13:50 → 14:20, a cada 30 s
 const P95 = (() => {
   let s = 5; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
-  const pts = []; for (let i = 0; i <= 60; i++) { const min = 50 + i / 2; const after = min >= 62.5; pts.push({ min, v: after ? 860 + r() * 90 + (i === 26 ? 60 : 0) : 72 + r() * 18 }); }
+  const pts = []; for (let i = 0; i <= 60; i++) { const min = 50 + i / 2; const after = min >= 62.5; pts.push({ min, v: after ? 27400 + r() * 2300 + (i === 26 ? 400 : 0) : 72 + r() * 18 }); }
   return pts;
 })();
 function lbl(min){ const h = 13 + Math.floor(min / 60), m = Math.floor(min % 60); return `${h}h${String(m).padStart(2, '0')}`; }
 function drawP95(svg, W, H, opts = {}){
-  const L = 90, R = 20, T = 30, B = H - 50, x = m => L + (m - 50) / 30 * (W - L - R), y = v => B - v / 1100 * (B - T);
+  const L = 90, R = 20, T = 30, B = H - 50, x = m => L + (m - 50) / 30 * (W - L - R), y = v => B - v / 33000 * (B - T);
   const line = P95.map((p, i) => `${i ? 'L' : 'M'}${x(p.min).toFixed(1)} ${y(p.v).toFixed(1)}`).join('');
   const area = line + `L${x(80)} ${B}L${x(50)} ${B}Z`;
   const peak = P95[27];
   const ticks = W > 1000 ? [50, 55, 60, 65, 70, 75, 80] : [50, 60, 70, 80];
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
   svg.innerHTML = `<defs><linearGradient id="ga${svg.id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#7cc5f7" stop-opacity=".35"/><stop offset="1" stop-color="#7cc5f7" stop-opacity="0"/></linearGradient></defs>
-  ${[0, 250, 500, 750, 1000].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#2a3654"/><text x="${L - 14}" y="${y(v) + 7}" text-anchor="end" class="ax">${v ? v + ' ms' : '0'}</text>`).join('')}
+  ${[0, 10000, 20000, 30000].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#2a3654"/><text x="${L - 14}" y="${y(v) + 7}" text-anchor="end" class="ax">${v ? v / 1000 + ' s' : '0'}</text>`).join('')}
   ${ticks.map((m, i) => `<text x="${x(m)}" y="${B + 36}" text-anchor="${i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'}" class="ax">${lbl(m)}</text>`).join('')}
   <line x1="${x(62)}" x2="${x(62)}" y1="${T - 10}" y2="${B}" stroke="#f8a66e" stroke-width="3" stroke-dasharray="8 7"/>
   <text x="${x(62) - 12}" y="${T + 14}" text-anchor="end" style="font-size:21px;font-weight:600;fill:#f8a66e">deploy 2.3.0 · 14h02</text>
   <path d="${area}" fill="url(#ga${svg.id})"/>
   <path d="${line}" fill="none" stroke="#7cc5f7" stroke-width="4" stroke-linejoin="round"/>
-  <text x="${x(54)}" y="${y(80) - 20}" style="font-size:22px;font-weight:600;fill:#7cc5f7">~80 ms</text>
-  <text x="${x(72)}" y="${y(910) - 26}" style="font-size:22px;font-weight:600;fill:#7cc5f7">~900 ms</text>
+  <text x="${x(52)}" y="${y(80) - 20}" style="font-size:22px;font-weight:600;fill:#7cc5f7">~80 ms</text>
+  <text x="${x(72)}" y="${y(30200) - 14}" style="font-size:22px;font-weight:600;fill:#7cc5f7">~30 s · timeout</text>
   ${opts.peak ? `<g id="cPeak" role="button" tabindex="0" aria-label="Abrir os traces do pico"><rect x="${x(peak.min) - 60}" y="${T}" width="120" height="${B - T}" fill="transparent"/><circle cx="${x(peak.min)}" cy="${y(peak.v)}" r="22" fill="none" stroke="#f8a66e" stroke-width="4" class="pulse" style="transform-box:fill-box;transform-origin:center"/><circle cx="${x(peak.min)}" cy="${y(peak.v)}" r="10" fill="#f8a66e"/></g>` : ''}`;
   return { x, y, peak };
 }
@@ -418,15 +418,16 @@ drawP95($('#p95a'), 1600, 520);
 {
   const boxes = { chart: $('#cChart'), traces: $('#cTraces'), flame: $('#cFlame'), logs: $('#cLogs') };
   let step20 = 0;
-  const TR = [['14:02:11', 1.4], ['14:02:38', 1.21], ['14:02:24', 1.12], ['14:02:51', 0.98], ['14:02:17', 0.95], ['14:02:45', 0.93], ['14:02:33', 0.91]];
-  $('#tlist').innerHTML = TR.map(([t, d], i) => `<button type="button" class="trow${i === 0 ? ' first' : ''}" data-i="${i}"><span class="tm">${t}</span><span><span style="display:block;font-size:19px;margin-bottom:6px">POST /votacoes/{id}/encerrar</span><span class="bb" style="width:${d / 1.4 * 100}%"></span></span><span class="du">${fmt(d)} s</span></button>`).join('');
-  // flame do trace de 1,4 s (ilustrativo)
-  const SP = [[0, 1400, 0, 'api-7vote · POST /votacoes/{id}/encerrar · 1,4 s', ''], [30, 1370, 1, 'VotacaoService.Encerrar', ''], [50, 62, 2, 'SELECT', ''], [90, 300, 2, 'UPDATE · erro', 'err'], [330, 560, 2, 'UPDATE · erro', 'err'], [640, 1260, 2, 'npgsql · UPDATE Votacao · 620 ms', 'hot'], [1280, 1300, 2, 'INSERT Outbox', '']];
+  const TR = [['14:02:11', 30.1], ['14:02:38', 30.1], ['14:02:24', 30.0], ['14:02:51', 30.0], ['14:02:17', 29.9], ['14:02:45', 29.9], ['14:02:33', 29.8]];
+  $('#tlist').innerHTML = TR.map(([t, d], i) => `<button type="button" class="trow${i === 0 ? ' first' : ''}" data-i="${i}"><span class="tm">${t}</span><span><span style="display:block;font-size:19px;margin-bottom:6px">POST /votacoes/{id}/encerrar</span><span class="bb" style="width:${d / 30.1 * 100}%"></span></span><span class="du">${fmt(d, 1)} s</span></button>`).join('');
+  // flame do trace de 30,1 s (ilustrativo): consulta sem índice estoura o timeout
+  const SP = [[0, 30100, 0, 'api-7vote · POST /votacoes/{id}/encerrar · 30,1 s · 500', 'err'], [20, 30080, 1, 'VotacaoService.Encerrar', ''], [40, 70, 2, 'SELECT Votacao', ''], [90, 29890, 2, 'npgsql · SELECT Votos · 30 s · timeout', 'hot'], [29900, 30060, 2, 'ROLLBACK', 'err']];
+  const FT = 30100;
   const FW = 890;
-  $('#fl20').innerHTML = `<div style="position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;font:18px var(--mono);color:var(--mute)"><span>0</span><span>0,5 s</span><span>1 s</span><span>1,4 s</span></div>` +
-    SP.map(([a, b, row, t, c]) => `<div class="s ${c}" style="left:${a / 1400 * FW}px;width:${Math.max(6, (b - a) / 1400 * FW)}px;top:${36 + row * 62}px" title="${t}">${(b - a) / 1400 * FW > 120 ? t : ''}</div>`).join('') +
-    `<p class="small" style="position:absolute;top:240px;left:0;font-size:19px">tentativas 1 e 2 em vermelho · 3ª tentativa em laranja</p>`;
-  const LG = [['14:02:11.204', 'WARN', 'var(--l)', 'Conflito ao encerrar Votacao 4812, tentativa 1 de 3', 'DbUpdateConcurrencyException'], ['14:02:11.452', 'WARN', 'var(--l)', 'Conflito ao encerrar Votacao 4812, tentativa 2 de 3', 'DbUpdateConcurrencyException'], ['14:02:11.488', 'INFO', 'var(--m)', 'Votos chegando durante o encerramento: 37 na fila da Votacao 4812', ''], ['14:02:12.113', 'INFO', 'var(--ok)', 'Votacao 4812 encerrada na tentativa 3', ''], ['14:02:12.131', 'INFO', 'var(--ok)', 'Outbox: VotacaoEncerrada sai só depois do commit', '']];
+  $('#fl20').innerHTML = `<div style="position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;font:18px var(--mono);color:var(--mute)"><span>0</span><span>10 s</span><span>20 s</span><span>30 s</span></div>` +
+    SP.map(([a, b, row, t, c]) => `<div class="s ${c}" style="left:${a / FT * FW}px;width:${Math.max(6, (b - a) / FT * FW)}px;top:${36 + row * 62}px;${(b - a) / FT * FW < 40 ? 'padding:0;' : ''}" title="${t}">${(b - a) / FT * FW > 120 ? t : ''}</div>`).join('') +
+    `<p class="small" style="position:absolute;top:240px;left:0;font-size:19px">em laranja, a consulta que estourou o timeout · depois dela, só o ROLLBACK</p>`;
+  const LG = [['14:02:41.284', 'ERROR', 'var(--bad)', 'Failed executing DbCommand (30.012 ms)<br><em style="color:var(--ink)">SELECT … FROM votos WHERE votacao_id = @p0</em>', ''], ['14:02:41.288', 'ERROR', 'var(--bad)', 'Votacao 4812 não encerrada: transação revertida, VotacaoEncerrada não publicado', 'NpgsqlException → TimeoutException'], ['14:02:41.297', 'ERROR', 'var(--bad)', 'HTTP POST /votacoes/4812/encerrar responded 500 in 30093 ms', '']];
   $('#logs').innerHTML = LG.map(([t, lv, c, m, ex]) => `<div class="lg" style="--c:${c}"><span class="t">${t}</span><span class="lv">${lv}</span><span class="msg">${m}${ex ? `<br><em>${ex}</em>` : ''}</span></div>`).join('');
   let chartInfo = null;
   function layout(){
