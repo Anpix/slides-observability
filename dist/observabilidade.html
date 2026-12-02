@@ -1803,6 +1803,8 @@ const anim = (() => {
   const idx = slides.indexOf($('#s-abertura'));
   let ok = false, t = 2.6, last = null, running = false;
   try { window.__opening.start($('#scene')); window.__opening.render(t); ok = true; } catch (e) { console.warn(e); }
+  // sem o fundo da animação: o slide usa o mesmo fundo estrelado dos outros
+  $$('#scene [data-layer="BG"], #scene [data-layer="BG glow"]').forEach(g => { g.style.display = 'none'; });
   function loop(now){
     if (!running) return;
     if (last !== null) t = (t + (now - last) / 1000) % 6;
@@ -2081,10 +2083,11 @@ const timer = (() => {
   const budget = ns.map(n => PLAN[n] || 0);
   const start = []; let acc = 0; budget.forEach((b, i) => { start[i] = acc; acc += b; });
   const TOTAL = acc;
+  const LAST = ns.length - 1, LASTW = 20; // card do último slide (créditos): aparece na timeline, mas não entra no tempo previsto
   const T = { startedAt: null, slideAt: null };
   const mmss = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const el = $('#tm'), track = $('#tmTrack');
-  track.innerHTML = ns.map((n, i) => budget[i] ? `<button type="button" class="sg${PIL[n] ? ' ' + PIL[n] : ''}" data-i="${i}" style="--w:${budget[i]}" title="Ir para o slide ${n} · ${mmss(budget[i])} · milestone em ${mmss(start[i] + budget[i])}" aria-label="Ir para o slide ${n}"><i class="f"></i><span>${n}</span></button>` : '').join('') + '<b id="tmNowM"></b>';
+  track.innerHTML = ns.map((n, i) => (budget[i] || i === LAST) ? `<button type="button" class="sg${PIL[n] ? ' ' + PIL[n] : ''}" data-i="${i}" style="--w:${budget[i] || LASTW}" title="${i === LAST ? `Ir para o slide ${n} · créditos e perguntas` : `Ir para o slide ${n} · ${mmss(budget[i])} · milestone em ${mmss(start[i] + budget[i])}`}" aria-label="Ir para o slide ${n}"><i class="f"></i><span>${n}</span></button>` : '').join('') + '<b id="tmNowM"></b>';
   const segs = $$('#tmTrack .sg'), nowM = $('#tmNowM');
   track.addEventListener('click', e => { const sg = e.target.closest('.sg'); if (sg) { go(+sg.dataset.i); sg.blur(); } });
   $('#tmTotal').textContent = mmss(TOTAL);
@@ -2103,7 +2106,7 @@ const timer = (() => {
     const inSlide = on && T.slideAt ? (t - T.slideAt) / 1000 : 0;
     const r = b ? inSlide / b : 0;
     $('#tmClock').textContent = mmss(el_);
-    $('#tmSlide').textContent = on ? `slide ${n}${budget[cur] ? '' : ' (reserva)'}: ${mmss(inSlide)} / ${mmss(b)}` : 'Clique em Iniciar quando começar a falar';
+    $('#tmSlide').textContent = on ? `slide ${n}${budget[cur] ? '' : cur === LAST ? ' (créditos)' : ' (reserva)'}: ${mmss(inSlide)} / ${mmss(b)}` : 'Clique em Iniciar quando começar a falar';
     const d = $('#tmDelta');
     d.className = '';
     if (!on) d.textContent = '';
@@ -2124,7 +2127,7 @@ const timer = (() => {
       } else f.style.width = '0';
     });
     nowM.hidden = !on;
-    nowM.style.left = Math.min(100, el_ / TOTAL * 100) + '%';
+    nowM.style.left = Math.min(100, Math.min(el_, TOTAL) / (TOTAL + LASTW) * 100) + '%';
   }
   function changed(){ keep(); render(); if (mode === 'apresentador') { S.bootPassive = false; pushLive(); } }
   $('#tmStart').onclick = () => { const t = Date.now(); T.startedAt = t; T.slideAt = t; changed(); };
