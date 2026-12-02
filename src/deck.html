@@ -868,38 +868,36 @@ trace.masstransit.consume.duration
   <div class="pad">
     <p class="kicker">Nossa stack</p>
     <h2>Os dois cenários que vão nos acompanhar</h2>
-    <div class="mt rise" id="cenGrid" style="--d:1;position:relative;display:grid;grid-template-columns:220px 96px 1fr;grid-template-rows:auto auto 56px auto auto">
-      <div class="node" id="cenUser" style="grid-column:1;grid-row:2/6;align-self:center;flex:none"><p class="nt">Usuário</p><p class="nd">navegador</p></div>
-      <div id="cenArrBox" style="grid-column:2;grid-row:1/6;position:relative"><svg id="cenArr" style="position:absolute;inset:0;width:96px;height:100%;color:#4d5b7c;overflow:visible" aria-hidden="true"></svg></div>
-      <p class="lane" style="grid-column:3;grid-row:1">Monolito · .NET 8 no IIS</p>
-      <div class="flow" id="cenF1" style="grid-column:3;grid-row:2">
-        <div class="node"><p class="nt">Monolito ASP.NET Core</p><p class="nd">sda.acms.web.main</p></div>
-        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
-        <div class="node"><p class="nt">API EntityAdministration</p><p class="nd">atualiza a entidade e publica o evento (EF Core)</p></div>
-        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
-        <div class="node"><p class="nt">NHibernate</p><p class="nd">mapeia as entidades e gera o SQL</p></div>
-        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
-        <div class="node"><p class="nt">SQL Server</p><p class="nd">banco do monolito</p></div>
-      </div>
-      <p class="lane" style="grid-column:3;grid-row:4">APIs satélite · sincronização de entidades</p>
-      <div class="flow" id="cenF2" style="grid-column:3;grid-row:5">
-        <div class="node"><p class="nt">API EntityAdministration</p><p class="nd">atualiza a entidade e publica o evento (EF Core)</p></div>
-        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
-        <div class="node"><p class="nt">MassTransit</p><p class="nd">publica <code style="font-size:19px">UpdatedEntity</code></p></div>
-        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
-        <div class="node"><p class="nt">Amazon SQS</p><p class="nd">fila <code style="font-size:19px">updated-entity</code></p></div>
-        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
-        <div class="node"><p class="nt">API 7vote</p><p class="nd">consome a atualização e grava no PostgreSQL (EF Core)</p></div>
-      </div>
+    <div class="mt rise" id="cenGrid" style="--d:1;position:relative;display:grid;grid-template-columns:1fr 48px 1fr 48px 1fr 48px 1fr 48px 1fr;grid-template-rows:auto auto 110px auto">
+      <p class="lane" style="grid-column:3/10;grid-row:1">Monolito · .NET 8 no IIS</p>
+      <div class="node" style="grid-column:1;grid-row:2"><p class="nt">Usuário</p><p class="nd">navegador</p></div>
+      <div class="arr" style="grid-column:2;grid-row:2;width:auto"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
+      <div class="node" style="grid-column:3;grid-row:2"><p class="nt">Monolito ASP.NET Core</p><p class="nd">sda.acms.web.main</p></div>
+      <div class="arr" style="grid-column:4;grid-row:2;width:auto"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
+      <div class="node" style="grid-column:5;grid-row:2"><p class="nt">API EntityAdministration</p><p class="nd">atualiza a entidade e gera o domain event</p></div>
+      <div class="arr" style="grid-column:6;grid-row:2;width:auto"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
+      <div class="node" style="grid-column:7;grid-row:2"><p class="nt">NHibernate</p><p class="nd">mapeia as entidades e gera o SQL</p></div>
+      <div class="arr" style="grid-column:8;grid-row:2;width:auto"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
+      <div class="node" id="cenSql" style="grid-column:9;grid-row:2"><p class="nt">SQL Server</p><p class="nd">banco do monolito</p></div>
+      <div class="node" id="cenEa2" style="grid-column:3;grid-row:4"><p class="nt">API EntityAdministration</p><p class="nd">publica o evento</p></div>
+      <div class="arr" style="grid-column:4;grid-row:4;width:auto"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
+      <div class="node" style="grid-column:5;grid-row:4"><p class="nt">MassTransit</p><p class="nd">publica <code style="font-size:19px">UpdatedEntity</code></p></div>
+      <div class="arr" style="grid-column:6;grid-row:4;width:auto"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
+      <div class="node" style="grid-column:7;grid-row:4"><p class="nt">Amazon SQS</p><p class="nd">fila <code style="font-size:19px">updated-entity</code></p></div>
+      <div class="arr" style="grid-column:8;grid-row:4;width:auto"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
+      <div class="node" style="grid-column:9;grid-row:4"><p class="nt">API 7vote</p><p class="nd">consome a atualização e grava no PostgreSQL (EF Core)</p></div>
+      <p class="lane" style="grid-column:1;grid-row:4;align-self:center;margin:0;line-height:1.35">APIs satélite<br>sincronização de entidades</p>
+      <svg id="cenArr" style="position:absolute;left:0;top:0;width:100%;height:100%;color:#4d5b7c;overflow:visible;pointer-events:none" aria-hidden="true"></svg>
     </div>
   </div>
+  <style>#cenGrid .node .nt{font-size:23px}#cenGrid .node .nd{font-size:19px}#cenGrid .node{padding:20px}</style>
   <script>
   (function(){
     function draw(){
-      var g=document.getElementById('cenGrid'),u=document.getElementById('cenUser'),f1=document.getElementById('cenF1'),f2=document.getElementById('cenF2'),sv=document.getElementById('cenArr');
-      if(!g||!u||!f1||!f2||!sv)return;
-      var top=document.getElementById('cenArrBox').offsetTop,ym=u.offsetTop+u.offsetHeight/2-top,y1=f1.offsetTop+f1.offsetHeight/2-top,y2=f2.offsetTop+f2.offsetHeight/2-top,x0=8,xm=44,x1=88;
-      sv.innerHTML='<path d="M'+x0+' '+ym+'H'+xm+'M'+xm+' '+y1+'V'+y2+'M'+xm+' '+y1+'H'+x1+'M'+xm+' '+y2+'H'+x1+'M'+(x1-8)+' '+(y1-7)+'l8 7-8 7M'+(x1-8)+' '+(y2-7)+'l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none" stroke-linejoin="round"/>';
+      var a=document.getElementById('cenSql'),b=document.getElementById('cenEa2'),sv=document.getElementById('cenArr');
+      if(!a||!b||!sv)return;
+      var x0=a.offsetLeft+a.offsetWidth/2,y0=a.offsetTop+a.offsetHeight,x1=b.offsetLeft+b.offsetWidth/2,y1=b.offsetTop,ym=(y0+y1)/2;
+      sv.innerHTML='<path d="M'+x0+' '+(y0+6)+'V'+ym+'H'+x1+'V'+(y1-6)+'M'+(x1-7)+' '+(y1-14)+'l7 8 7-8" stroke="currentColor" stroke-width="3" fill="none" stroke-linejoin="round"/>';
     }
     draw();window.addEventListener('load',draw);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(draw);window.addEventListener('resize',draw);
   })();
