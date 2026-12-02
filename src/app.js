@@ -421,7 +421,7 @@ drawP95($('#p95a'), 1600, 520);
   const TR = [['14:02:11', 31.6], ['14:02:38', 31.5], ['14:02:24', 31.5], ['14:02:51', 31.4], ['14:02:17', 31.3], ['14:02:45', 31.3], ['14:02:33', 31.2]];
   $('#tlist').innerHTML = TR.map(([t, d], i) => `<button type="button" class="trow${i === 0 ? ' first' : ''}" data-i="${i}"><span class="tm">${t}</span><span><span style="display:block;font-size:19px;margin-bottom:6px">consume UpdatedEntity</span><span class="bb" style="width:${d / 31.6 * 100}%"></span></span><span class="du">${fmt(d, 1)} s</span></button>`).join('');
   // trace de 31,6 s em cascata (ilustrativo): o EF carrega a entidade, o UPDATE sem índice falha aos 30 s
-  const SP = [[0, 31600, 0, 'api-7vote · consume UpdatedEntity · 31,6 s · erro', 'err'], [180, 31540, 1, 'UpdatedEntityConsumer.Consume', ''], [320, 1460, 2, 'npgsql · SELECT entidades · 1,1 s', ''], [1480, 31490, 3, 'npgsql · UPDATE votacoes · 30 s · error', 'hot'], [31495, 31530, 4, 'ROLLBACK', 'err']];
+  const SP = [[0, 31600, 0, 'api-7vote · consume UpdatedEntity · 31,6 s · erro', 'err'], [180, 31540, 1, 'UpdatedEntityConsumer.Consume', ''], [320, 1460, 2, 'npgsql · SELECT entidades · 1,1 s', ''], [1480, 31490, 3, 'npgsql · UPDATE votacoes · 30 s · error', 'hot']];
   const FT = 31600;
   const FW = 890;
   $('#fl20').innerHTML = `<div style="position:absolute;left:0;right:0;top:0;height:24px;font:18px var(--mono);color:var(--mute)">${[0, 10, 20, 30].map(v => `<span style="position:absolute;left:${v * 1000 / FT * FW}px;transform:translateX(${v ? '-50%' : '0'})">${v ? v + ' s' : '0'}</span>`).join('')}</div>` +
