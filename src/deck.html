@@ -118,16 +118,16 @@ button.pill:hover,button.pill:focus-visible{background:color-mix(in srgb,current
 .crawlslide .crawl-in p{margin:0 0 64px;text-align:justify;text-align-last:center}
 .crawlslide .crawl-in .ep{font-size:44px;letter-spacing:.3em;text-transform:uppercase;margin-bottom:24px}
 .crawlslide .crawl-in .end{font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;font-size:150px;text-transform:uppercase;margin-top:90px}
-.slide.on#s-creditos .crawl-in{animation:crawl 65s linear .8s both}
+.slide.on#s-creditos .crawl-in{animation:crawl30 66.4s linear .8s both}@keyframes crawl30{from{transform:rotateX(30deg) translateY(0)}to{transform:rotateX(30deg) translateY(-4699px)}}
 @keyframes crawl{from{transform:rotateX(30deg) translateY(0)}to{transform:rotateX(30deg) translateY(-4600px)}}
 @media(prefers-reduced-motion:reduce){.slide.on#s-creditos .crawl-in{animation:none!important;transform:rotateX(30deg) translateY(-1500px)}}
 .slide.on#s-intro3 .crawl-in{animation:crawl3 27.4s linear 13s both}
 @keyframes crawl3{from{transform:rotateX(30deg) translateY(0)}to{transform:rotateX(30deg) translateY(-2874px)}}
-#s-intro3 .crawl-in .ep1{text-align:center;letter-spacing:.14em;white-space:nowrap;margin-bottom:0}
-#s-intro3 .crawl-in .vazio{margin:0}
-#s-intro3 .crawl-in .riscado{color:inherit}
-#s-intro3 .crawl-in .riscado .mao{font-size:84px;bottom:100%}
-.slide.on#s-intro3 .riscado svg path{animation-name:aTraco3;animation-delay:15s}
+#s-intro3 .crawl-in .ep1,#s-creditos .crawl-in .ep1{text-align:center;letter-spacing:.14em;white-space:nowrap;margin-bottom:0}
+#s-intro3 .crawl-in .vazio,#s-creditos .crawl-in .vazio{margin:0}
+#s-intro3 .crawl-in .riscado,#s-creditos .crawl-in .riscado{color:inherit}
+#s-intro3 .crawl-in .riscado .mao,#s-creditos .crawl-in .riscado .mao{font-size:84px;bottom:100%}
+.slide.on#s-intro3 .riscado svg path{animation-name:aTraco3;animation-delay:15s}.slide.on#s-creditos .riscado svg path{animation-name:aTraco3;animation-delay:var(--r30,4.5s)}.slide.on#s-creditos .riscado svg path+path{animation-delay:calc(var(--r30,4.5s) + .25s)}.slide.on#s-creditos .mao i{animation-delay:calc(var(--r30,4.5s) + .6s + var(--i)*.17s)}#s-creditos .crawl-in .logo-cr{display:block;width:1000px;max-width:none;height:auto;margin:0 auto}
 @keyframes aTraco3{0%{stroke-dashoffset:1;opacity:0}1%{opacity:.95}100%{stroke-dashoffset:0;opacity:.95}}
 .slide.on#s-intro3 .riscado svg path+path{animation-delay:15.25s}
 .slide.on#s-intro3 .mao i{animation-delay:calc(15.6s + var(--i)*.17s)}
@@ -403,6 +403,7 @@ body.fs #notes{bottom:0}
     <h1 class="cover-h1 a-titulo">Os três pilares da observabilidade</h1>
     <div class="pills"><button type="button" class="pill" data-go="s-capa-metricas" style="color:var(--m)" title="Ir para o pilar Métricas">Métricas</button><button type="button" class="pill" data-go="s-capa-traces" style="color:var(--t)" title="Ir para o pilar Traces">Traces</button><button type="button" class="pill" data-go="s-capa-logs" style="color:var(--l)" title="Ir para o pilar Logs">Logs</button></div>
   </div>
+  <p class="a-frase" style="position:absolute;left:128px;bottom:120px;margin:0;font-size:30px;font-weight:600;letter-spacing:.02em;color:var(--mute)">Rafael Tavares</p>
 </section>
 
 <!-- 2 abertura -->
@@ -1008,20 +1009,24 @@ DD_VERSION=2.3.0</pre>
 <section class="slide crawlslide" id="s-creditos" data-n="30" data-cover="1" data-note="Fecho com os créditos. O texto sobe sozinho (cerca de 65 s), com o desfecho do caso e os créditos no fim. Aproveito para abrir os 15 minutos de perguntas." aria-label="Créditos finais">
   <div class="crawl">
     <div class="crawl-in">
-      <p class="ep" style="text-align:center">Encontro Vertical Igrejas 2026</p>
-      <h2>Start() Wars</h2>
+      <p class="ep ep1">Encontro Vertical <span class="riscado">Igrejas<svg viewBox="0 0 120 16" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M2 9 C20 4, 38 12, 60 7 S100 4, 118 8" /><path pathLength="1" d="M6 12 C30 8, 70 14, 114 6" /></svg><b class="mao" aria-hidden="true"><i style="--i:0">A</i><i style="--i:1">C</i><i style="--i:2">M</i><i style="--i:3">S</i></b></span> 2026</p>
+      <p class="vazio" aria-hidden="true">&nbsp;</p>
+      <img class="logo-cr" alt="Start() Wars">
+      <p class="vazio" aria-hidden="true">&nbsp;</p>
       <h3>Os três pilares<br>da observabilidade</h3>
+      <p class="vazio" aria-hidden="true">&nbsp;</p>
       <p>Era uma vez um sistema com todos os painéis verdes. A igreja tinha sido atualizada no EntityAdministration, mas o 7vote continuava mostrando os dados antigos. Ninguém sabia onde olhar.</p>
       <p>Então chegaram os três pilares. As métricas avisaram que algo estava errado. Os traces mostraram onde. E os logs explicaram por quê.</p>
       <p>O índice foi criado, a fila foi reprocessada e o 7vote voltou a mostrar o nome certo.</p>
       <p>No suporte, chegou uma última mensagem: “Agora apareceu! Muito obrigado, pessoal.”</p>
       <p>No monolito e nas APIs satélite, tudo passou a deixar rastro, ligado por um único trace id.</p>
-      <p>Nos próximos episódios: o Datadog na prática, com APM, Log Explorer, dashboards e monitores dos nossos serviços.</p>
+      <p class="end" style="text-align:center">Fim</p>
       <p class="end" style="text-align:center">Obrigado!</p>
       <p style="text-align:center;margin:120px 0 0">created by Anpix</p>
-      <p style="text-align:center;margin:180px 0 0">...and Claude</p>
+      <p style="text-align:center;margin:30px 0 0">...and Claude</p>
     </div>
   </div>
+  <script>(function(){var a=document.querySelector('#s-intro3 .logo-sw'),b=document.querySelector('#s-creditos .logo-cr');if(a&&b)b.src=a.getAttribute('src');})();</script>
 </section>
 
 </div>
