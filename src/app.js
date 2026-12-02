@@ -9,6 +9,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 let cur = 0;
 const MOD = {};          // módulos interativos: id do slide -> {get, set}
 let applying = false;    // aplicando estado do apresentador (não reemitir)
+let timerHook = null;    // timer do apresentador (definido mais abaixo)
 
 /* ================= escala do palco ================= */
 const stage = $('#stage'), vp = $('#viewport'), bar = $('#bar'), notesEl = $('#notes');
@@ -32,6 +33,7 @@ function go(i, opts = {}){
   try { history.replaceState(null, '', '#slide-' + (i + 1)); } catch (e) {}
   renderNotes();
   anim.sync();
+  if ((changed || opts.boot) && timerHook) timerHook.onSlide(opts.boot);
   if (changed && !opts.remote) userAct();
 }
 function step(d){ go(cur + d); }
@@ -282,7 +284,7 @@ function setMode(m, quiet){
   const was = mode; mode = m;
   $$('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
   notesEl.hidden = m !== 'apresentador';
-  renderNotes(); fit(); updateLive();
+  renderNotes(); if (timerHook) timerHook.render(); fit(); updateLive();
   if (m === 'acompanhar') applyLive();
   if (S.owner && (m === 'apresentador') !== (was === 'apresentador')) pushLive(true);
   if (S.room) S.room.presence({ mode: m }).catch(() => {});
@@ -299,9 +301,12 @@ function userAct(){
 
 // apresentador: grava o estado (uma escrita por vez, sempre o mais novo)
 let inFlight = false, pending = null;
-function snapshot(presenting){ const mods = {}; for (const k in MOD) mods[k] = MOD[k].get(); return { slide: cur, mods, presenting, at: Date.now() }; }
+function snapshot(presenting){ const mods = {}; for (const k in MOD) mods[k] = MOD[k].get(); const T = timerHook ? timerHook.T : {}; return { slide: cur, mods, presenting, at: Date.now(), startedAt: T.startedAt ?? null, slideAt: T.slideAt ?? null }; }
+let lastPush = 0;
 function pushLive(){
   if (!S.owner || !S.db) return;
+  if (!S.liveLoaded) { S.pushWaiting = true; return; }
+  lastPush = Date.now();
   pending = snapshot(mode === 'apresentador');
   if (inFlight) return;
   (async () => {
@@ -336,6 +341,85 @@ function updateLive(){
 }
 let followers = 0;
 
+/* ================= timer do apresentador =================
+   Só o horário de início fica salvo (live/state.startedAt, e localStorage para offline).
+   O tempo é sempre "relógio desta máquina − startedAt"; nada conta no servidor.
+   Tempos previstos por slide vêm do roteiro (29,5 min; o 13b é reserva e fica fora da conta). */
+const timer = (() => {
+  const PLAN = { '1': 30, '2': 30, '3': 90, '4': 60, '5': 60, '6': 90, '7': 60, '8': 90, '9': 90, '10': 90, '11': 30, '12': 90, '13': 150, '13b': 0, '14': 90, '15': 90, '16': 60, '17': 90, '18': 90, '19': 60, '20': 180, '21': 60, '22': 60, '23': 30 };
+  const RESERVE = { '13b': 60 };
+  const ns = slides.map(s => s.dataset.n);
+  const budget = ns.map(n => PLAN[n] || 0);
+  const start = []; let acc = 0; budget.forEach((b, i) => { start[i] = acc; acc += b; });
+  const TOTAL = acc;
+  const T = { startedAt: null, slideAt: null };
+  const mmss = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const el = $('#tm'), track = $('#tmTrack');
+  track.innerHTML = ns.map((n, i) => budget[i] ? `<button type="button" class="sg" data-i="${i}" style="--w:${budget[i]}" title="Ir para o slide ${n} · ${mmss(budget[i])} · milestone em ${mmss(start[i] + budget[i])}" aria-label="Ir para o slide ${n}"><i class="f"></i><span>${n}</span></button>` : '').join('') + '<b id="tmNowM"></b>';
+  const segs = $$('#tmTrack .sg'), nowM = $('#tmNowM');
+  track.addEventListener('click', e => { const sg = e.target.closest('.sg'); if (sg) { go(+sg.dataset.i); sg.blur(); } });
+  $('#tmTotal').textContent = mmss(TOTAL);
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem('obs-timer') || 'null'); if (saved && typeof saved.startedAt === 'number') T.startedAt = saved.startedAt; } catch (e) {}
+  function keep(){ try { localStorage.setItem('obs-timer', JSON.stringify({ startedAt: T.startedAt, slideAt: T.slideAt, slide: cur })); } catch (e) {} }
+  let armed = false, armT;
+  function render(){
+    if (notesEl.hidden) return;
+    const on = typeof T.startedAt === 'number';
+    $('#tmStart').hidden = on; $('#tmReset').hidden = !on;
+    el.classList.toggle('idle', !on);
+    const t = Date.now();
+    const el_ = on ? (t - T.startedAt) / 1000 : 0;
+    const n = ns[cur], b = budget[cur] || RESERVE[n] || 0;
+    const inSlide = on && T.slideAt ? (t - T.slideAt) / 1000 : 0;
+    const r = b ? inSlide / b : 0;
+    $('#tmClock').textContent = mmss(el_);
+    $('#tmSlide').textContent = on ? `slide ${n}${budget[cur] ? '' : ' (reserva)'}: ${mmss(inSlide)} / ${mmss(b)}` : 'Clique em Iniciar quando começar a falar';
+    const d = $('#tmDelta');
+    d.className = '';
+    if (!on) d.textContent = '';
+    else {
+      const ps = start[cur], pe = start[cur] + budget[cur];
+      if (el_ < ps - 5) { d.textContent = `adiantado ${mmss(ps - el_)}`; d.className = 'ok'; }
+      else if (el_ > pe + 5) { d.textContent = `atrasado ${mmss(el_ - pe)}`; d.className = 'bad'; }
+      else d.textContent = 'no ritmo';
+    }
+    segs.forEach(s => {
+      const i = +s.dataset.i, f = s.firstChild;
+      s.classList.toggle('done', on && i < cur);
+      s.classList.toggle('cur', on && i === cur);
+      s.classList.remove('c1', 'c2', 'c3', 'over');
+      if (on && i === cur) {
+        f.style.width = Math.min(100, r * 100) + '%';
+        s.classList.add(r >= 1 ? 'over' : r >= .75 ? 'c3' : r >= .5 ? 'c2' : 'c1');
+      } else f.style.width = '0';
+    });
+    nowM.hidden = !on;
+    nowM.style.left = Math.min(100, el_ / TOTAL * 100) + '%';
+  }
+  function changed(){ keep(); render(); if (mode === 'apresentador') pushLive(); }
+  $('#tmStart').onclick = () => { const t = Date.now(); T.startedAt = t; T.slideAt = t; changed(); };
+  $('#tmReset').onclick = () => {
+    const btn = $('#tmReset');
+    if (!armed) { armed = true; btn.textContent = 'Confirmar reinício'; btn.classList.add('warn'); clearTimeout(armT); armT = setTimeout(() => { armed = false; btn.textContent = 'Reiniciar'; btn.classList.remove('warn'); }, 3000); return; }
+    armed = false; clearTimeout(armT); btn.textContent = 'Reiniciar'; btn.classList.remove('warn');
+    T.startedAt = null; T.slideAt = null; changed();
+  };
+  setInterval(render, 500);
+  return {
+    T, render,
+    onSlide(boot){ T.slideAt = boot && saved && saved.slide === cur && typeof saved.slideAt === 'number' ? saved.slideAt : Date.now(); keep(); render(); },
+    adopt(L){
+      if (!L) return;
+      const s = typeof L.startedAt === 'number' ? L.startedAt : null;
+      if (s !== T.startedAt) T.startedAt = s;
+      if (typeof L.slideAt === 'number' && L.slide === cur) T.slideAt = L.slideAt;
+      keep(); render();
+    }
+  };
+})();
+timerHook = timer;
+
 // notas do apresentador (só para quem pode ler notes/: o dono)
 function renderNotes(){
   if (notesEl.hidden) return;
@@ -355,10 +439,14 @@ try { const c = JSON.parse(localStorage.getItem('obs-notes') || 'null'); if (Arr
     S.online = true;
     db.doc('live/state').onSnapshot(snap => {
       S.live = snap.exists ? snap.data() : null;
+      if (S.owner && (!S.live || !(S.live.at < lastPush))) {
+        if (S.liveLoaded || (S.live && 'startedAt' in S.live)) timer.adopt(S.live || { startedAt: null });
+      }
+      if (!S.liveLoaded) { S.liveLoaded = true; if (S.pushWaiting) { S.pushWaiting = false; pushLive(); } }
       if (!S.owner && !S.followDefaulted && S.live && S.live.presenting && mode === 'livre') { S.followDefaulted = true; setMode('acompanhar', true); }
       if (S.live && !S.live.presenting && mode === 'acompanhar') setMode('livre', true);
       applyLive(); updateLive();
-    }, () => { S.online = false; updateLive(); });
+    }, () => { S.online = false; if (!S.liveLoaded) { S.liveLoaded = true; if (S.pushWaiting) { S.pushWaiting = false; pushLive(); } } updateLive(); });
     if (S.owner) db.doc('notes/all').onSnapshot(snap => {
       const d = snap.exists ? snap.data() : null;
       if (d && Array.isArray(d.list)) { S.notes = d.list.map(x => typeof x === 'string' ? x : ''); try { localStorage.setItem('obs-notes', JSON.stringify(S.notes)); } catch (e) {} renderNotes(); }
@@ -422,6 +510,6 @@ const poll = (() => {
 
 /* ================= início ================= */
 const m0 = location.hash.match(/^#slide-(\d+)$/);
-go(m0 ? +m0[1] - 1 : 0, { remote: true });
+go(m0 ? +m0[1] - 1 : 0, { remote: true, boot: true });
 fit();
 }

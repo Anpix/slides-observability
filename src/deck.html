@@ -272,6 +272,34 @@ body.fs #notes{bottom:0}
 #notes h5{margin:0 0 6px;font-size:13px;color:var(--t);font-weight:600;display:flex;gap:16px}
 #notes h5 span{color:var(--mute);font-weight:500}
 #notes p{margin:0;max-width:90ch}
+#tm{margin:0 0 12px;font-size:14px}
+#tm .tmh{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+#tmClock{font:600 22px/1 var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
+#tmClock+span{color:var(--mute);font-family:var(--mono)}
+#tmSlide{color:var(--mute)}
+#tmDelta{font-weight:700;color:var(--ink)}
+#tmDelta.ok{color:var(--ok)}#tmDelta.bad{color:var(--bad)}
+#tm .sp{flex:1}
+#tm button{font:500 13px/1 Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:30px;padding:0 12px;cursor:pointer}
+#tm button:hover{background:var(--panel2)}
+#tm button.go{background:#1f5f46;border-color:var(--ok)}
+#tm button.warn{background:#5c2330;border-color:var(--bad)}
+#tmTrack{position:relative;display:flex;gap:2px;height:20px;margin-top:10px}
+#tmTrack .sg{position:relative;flex:var(--w) 1 0;background:#2a3350;border:0;padding:0;margin:0;border-radius:3px;overflow:hidden;display:grid;place-items:center;cursor:pointer;font:inherit;color:inherit}
+#tmTrack .sg:hover{outline:2px solid var(--m);outline-offset:1px}
+#tmTrack .sg:focus-visible{outline:2px solid var(--m);outline-offset:1px}
+#tmTrack .sg span{position:relative;font:600 10px/1 Inter,sans-serif;color:#8d9dba}
+#tmTrack .sg .f{position:absolute;left:0;top:0;bottom:0;width:0}
+#tmTrack .sg.done{background:#3b82f6}
+#tmTrack .sg.done span{color:#e8f0ff}
+#tmTrack .sg.c1 .f{background:#22c55e}
+#tmTrack .sg.c2 .f{background:#eab308}
+#tmTrack .sg.c3 .f{background:#ef4444}
+#tmTrack .sg.over .f{background:#ef4444;animation:tmPulse 1s ease-in-out infinite}
+#tmTrack .sg.cur span{color:#fff}
+@keyframes tmPulse{50%{opacity:.35}}
+#tmNowM{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#fff;border-radius:1px;box-shadow:0 0 0 1px #0b1020;pointer-events:none}
+#tm.idle #tmTrack{opacity:.6}
 #toast{position:fixed;left:50%;bottom:calc(var(--barH,64px) + var(--notesH,0px) + 16px);transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:6;max-width:calc(100vw - 32px)}
 #toast.show{opacity:1}
 @media(max-width:760px){#live span,.sp{display:none}#fsBtn span{display:none}}
@@ -815,7 +843,7 @@ DD_VERSION=2.3.0</pre>
 </div>
 </div>
 
-<div id="notes" hidden><h5>Notas do apresentador <span id="notesSrc"></span></h5><p id="notesText"></p></div>
+<div id="notes" hidden><div id="tm" class="idle"><div class="tmh"><span id="tmClock">0:00</span><span>/ <span id="tmTotal"></span></span><span id="tmDelta"></span><span id="tmSlide"></span><span class="sp"></span><button type="button" id="tmStart" class="go">Iniciar</button><button type="button" id="tmReset" hidden>Reiniciar</button></div><div id="tmTrack" role="img" aria-label="Timeline do tempo previsto por slide"></div></div><h5>Notas do apresentador <span id="notesSrc"></span></h5><p id="notesText"></p></div>
 <div id="toast" role="status"></div>
 
 <nav id="bar" aria-label="Navegação da apresentação">
