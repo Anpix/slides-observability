@@ -142,7 +142,7 @@ function go(i, opts = {}){
   try { intro.sync(slides[i].id === 's-intro3'); } catch (e) {}
   document.body.classList.toggle('crawlbg', slides[i].classList.contains('crawlslide'));
   $('#count').innerHTML = `<b>${slides[i].dataset.n}</b> / 29`;
-  $('#prev').disabled = i === 0; $('#next').disabled = i === N - 1;
+  $('#home').disabled = $('#prev').disabled = i === 0; $('#next').disabled = i === N - 1;
   try { history.replaceState(null, '', '#slide-' + (i + 1)); } catch (e) {}
   renderNotes();
   anim.sync();
@@ -214,6 +214,7 @@ document.addEventListener('animationend', e => {
   if (mode === 'acompanhar' || stage.classList.contains('back')) return;
   setTimeout(() => { if (slides[cur] && slides[cur].id === 's-intro3') step(1); }, 400);
 });
+$('#home').onclick = () => go(0);
 $('#prev').onclick = () => step(-1);
 $('#next').onclick = () => step(1);
 document.addEventListener('keydown', e => {
