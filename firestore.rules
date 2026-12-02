@@ -19,7 +19,7 @@ service cloud.firestore {
     }
 
     match /votes/{uid} {
-      allow read: if signedIn();
+      allow read: if true;
       allow create, update: if isSelf(uid)
         && request.resource.data.keys().hasOnly(['round', 'opts', 'at'])
         && request.resource.data.round is int
