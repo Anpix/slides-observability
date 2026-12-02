@@ -118,8 +118,8 @@ button.pill:hover,button.pill:focus-visible{background:color-mix(in srgb,current
 .crawlslide .crawl-in p{margin:0 0 64px;text-align:justify;text-align-last:center}
 .crawlslide .crawl-in .ep{font-size:44px;letter-spacing:.3em;text-transform:uppercase;margin-bottom:24px}
 .crawlslide .crawl-in .end{font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;font-size:150px;text-transform:uppercase;margin-top:90px}
-.slide.on#s-creditos .crawl-in{animation:crawl 55s linear .8s both}
-@keyframes crawl{from{transform:rotateX(30deg) translateY(0)}to{transform:rotateX(30deg) translateY(-3900px)}}
+.slide.on#s-creditos .crawl-in{animation:crawl 65s linear .8s both}
+@keyframes crawl{from{transform:rotateX(30deg) translateY(0)}to{transform:rotateX(30deg) translateY(-4600px)}}
 @media(prefers-reduced-motion:reduce){.slide.on#s-creditos .crawl-in{animation:none!important;transform:rotateX(30deg) translateY(-1500px)}}
 .slide.on#s-intro3 .crawl-in{animation:crawl3 26.5s linear 13s both}
 @keyframes crawl3{from{transform:rotateX(30deg) translateY(0)}to{transform:rotateX(30deg) translateY(-2780px)}}
@@ -990,17 +990,21 @@ DD_VERSION=2.3.0</pre>
 </section>
 
 <!-- 24 créditos -->
-<section class="slide crawlslide" id="s-creditos" data-n="30" data-cover="1" data-note="Fecho com os créditos. O texto sobe sozinho (cerca de 55 s). Aproveito para abrir os 15 minutos de perguntas." aria-label="Créditos finais">
+<section class="slide crawlslide" id="s-creditos" data-n="30" data-cover="1" data-note="Fecho com os créditos. O texto sobe sozinho (cerca de 65 s), com o desfecho do caso e os créditos no fim. Aproveito para abrir os 15 minutos de perguntas." aria-label="Créditos finais">
   <div class="crawl">
     <div class="crawl-in">
       <p class="ep" style="text-align:center">Encontro Vertical Igrejas 2026</p>
       <h2>Start() Wars</h2>
       <h3>Os três pilares<br>da observabilidade</h3>
-      <p>Era uma vez um sistema com todos os painéis verdes e um usuário que, mesmo assim, não conseguia votar. Ninguém sabia onde olhar.</p>
+      <p>Era uma vez um sistema com todos os painéis verdes. A igreja tinha sido atualizada no EntityAdministration, mas o 7vote continuava mostrando os dados antigos. Ninguém sabia onde olhar.</p>
       <p>Então chegaram os três pilares. As métricas avisaram que algo estava errado. Os traces mostraram onde. E os logs explicaram por quê.</p>
+      <p>O índice foi criado, a fila foi reprocessada e o 7vote voltou a mostrar o nome certo.</p>
+      <p>No suporte, chegou uma última mensagem: “Agora apareceu! Muito obrigado, pessoal.”</p>
       <p>No monolito e nas APIs satélite, tudo passou a deixar rastro, ligado por um único trace id.</p>
       <p>Nos próximos episódios: o Datadog na prática, com APM, Log Explorer, dashboards e monitores dos nossos serviços.</p>
       <p class="end" style="text-align:center">Obrigado!</p>
+      <p style="text-align:center;margin:120px 0 0">created by Anpix</p>
+      <p style="text-align:center;margin:180px 0 0">...and Claude</p>
     </div>
   </div>
 </section>
