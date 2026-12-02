@@ -21,10 +21,14 @@ service cloud.firestore {
     match /votes/{uid} {
       allow read: if true;
       allow create, update: if isSelf(uid)
-        && request.resource.data.keys().hasOnly(['round', 'opts', 'at'])
-        && request.resource.data.round is int
-        && request.resource.data.opts is list
-        && request.resource.data.opts.size() <= 4;
+        && request.resource.data.keys().hasOnly(['round', 'opts', 'at', 'p2'])
+        && (!('round' in request.resource.data) || request.resource.data.round is int)
+        && (!('opts' in request.resource.data) || (request.resource.data.opts is list && request.resource.data.opts.size() <= 4))
+        && (!('p2' in request.resource.data) || (request.resource.data.p2 is map
+            && request.resource.data.p2.keys().hasOnly(['round', 'opts'])
+            && request.resource.data.p2.round is int
+            && request.resource.data.p2.opts is list
+            && request.resource.data.p2.opts.size() <= 4));
     }
 
     match /presence/{uid} {
