@@ -418,15 +418,16 @@ drawP95($('#p95a'), 1600, 520);
 {
   const boxes = { chart: $('#cChart'), traces: $('#cTraces'), flame: $('#cFlame'), logs: $('#cLogs') };
   let step20 = 0;
-  const TR = [['14:02:11', 30.1], ['14:02:38', 30.1], ['14:02:24', 30.0], ['14:02:51', 30.0], ['14:02:17', 29.9], ['14:02:45', 29.9], ['14:02:33', 29.8]];
-  $('#tlist').innerHTML = TR.map(([t, d], i) => `<button type="button" class="trow${i === 0 ? ' first' : ''}" data-i="${i}"><span class="tm">${t}</span><span><span style="display:block;font-size:19px;margin-bottom:6px">consume UpdatedEntity</span><span class="bb" style="width:${d / 30.1 * 100}%"></span></span><span class="du">${fmt(d, 1)} s</span></button>`).join('');
-  // flame do trace de 30,1 s (ilustrativo): consulta sem índice estoura o timeout
-  const SP = [[0, 30100, 0, 'api-7vote · consume UpdatedEntity · 30,1 s · erro', 'err'], [20, 30080, 1, 'UpdatedEntityConsumer.Consume', ''], [40, 70, 2, 'UPDATE entidades', ''], [90, 29890, 2, 'npgsql · UPDATE votacoes · 30 s · error', 'hot'], [29900, 30060, 2, 'ROLLBACK', 'err']];
-  const FT = 30100;
+  const TR = [['14:02:11', 31.6], ['14:02:38', 31.5], ['14:02:24', 31.5], ['14:02:51', 31.4], ['14:02:17', 31.3], ['14:02:45', 31.3], ['14:02:33', 31.2]];
+  $('#tlist').innerHTML = TR.map(([t, d], i) => `<button type="button" class="trow${i === 0 ? ' first' : ''}" data-i="${i}"><span class="tm">${t}</span><span><span style="display:block;font-size:19px;margin-bottom:6px">consume UpdatedEntity</span><span class="bb" style="width:${d / 31.6 * 100}%"></span></span><span class="du">${fmt(d, 1)} s</span></button>`).join('');
+  // trace de 31,6 s em cascata (ilustrativo): o EF carrega a entidade, o UPDATE sem índice falha aos 30 s
+  const SP = [[0, 31600, 0, 'api-7vote · consume UpdatedEntity · 31,6 s · erro', 'err'], [180, 31540, 1, 'UpdatedEntityConsumer.Consume', ''], [320, 1460, 2, 'npgsql · SELECT entidades · 1,1 s', ''], [1480, 31490, 3, 'npgsql · UPDATE votacoes · 30 s · error', 'hot'], [31495, 31530, 4, 'ROLLBACK', 'err']];
+  const FT = 31600;
   const FW = 890;
-  $('#fl20').innerHTML = `<div style="position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;font:18px var(--mono);color:var(--mute)"><span>0</span><span>10 s</span><span>20 s</span><span>30 s</span></div>` +
-    SP.map(([a, b, row, t, c]) => `<div class="s ${c}" style="left:${a / FT * FW}px;width:${Math.max(6, (b - a) / FT * FW)}px;top:${36 + row * 62}px;${(b - a) / FT * FW < 40 ? 'padding:0;' : ''}" title="${t}">${(b - a) / FT * FW > 120 ? t : ''}</div>`).join('') +
-    `<p class="small" style="position:absolute;top:240px;left:0;font-size:19px">em laranja, a consulta que estourou o timeout · depois dela, só o ROLLBACK</p>`;
+  $('#fl20').innerHTML = `<div style="position:absolute;left:0;right:0;top:0;height:24px;font:18px var(--mono);color:var(--mute)">${[0, 10, 20, 30].map(v => `<span style="position:absolute;left:${v * 1000 / FT * FW}px;transform:translateX(${v ? '-50%' : '0'})">${v ? v + ' s' : '0'}</span>`).join('')}</div>` +
+    SP.map(([a, b, row, t, c]) => { const L = a / FT * FW, W = Math.max(6, (b - a) / FT * FW), top = 36 + row * 52, fits = W > 120, right = L + W + 12 + 300 < FW;
+      return `<div class="s ${c}" style="left:${L}px;width:${W}px;top:${top}px;height:42px;${W < 40 ? 'padding:0;' : ''}" title="${t}">${fits ? t : ''}</div>` +
+        (fits ? '' : `<span style="position:absolute;top:${top + 9}px;${right ? `left:${L + W + 12}px` : `right:${FW - L + 12}px`};font-size:19px;font-weight:600;color:${c === 'err' ? 'var(--bad)' : 'var(--ink)'};white-space:nowrap">${t}</span>`); }).join('');
   const LG = [['14:02:41.284', 'ERROR', 'var(--bad)', 'Failed executing DbCommand (30.012 ms)<br><em style="color:var(--ink)">UPDATE votacoes SET entidade_nome = @p0 WHERE entidade_id = @p1</em>', ''], ['14:02:41.288', 'ERROR', 'var(--bad)', 'Entidade 4812 não sincronizada: transação revertida', 'NpgsqlException → TimeoutException'], ['14:02:41.297', 'WARN', 'var(--l)', 'R-RETRY updated-entity UpdatedEntityConsumer: nova tentativa em 5 s', '']];
   $('#logs').innerHTML = LG.map(([t, lv, c, m, ex]) => `<div class="lg" style="--c:${c}"><span class="t">${t}</span><span class="lv">${lv}</span><span class="msg">${m}${ex ? `<br><em>${ex}</em>` : ''}</span></div>`).join('');
   let chartInfo = null;
