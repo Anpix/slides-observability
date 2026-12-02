@@ -1,0 +1,849 @@
+<title>Observabilidade, parte 1</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, a talk to the team on a projector
+   IDEA a 16:9 stage that scales to any screen, with a quiet transport bar like a presenter remote
+   PICTURE the opening animation, real flame graphs from our stack, the metric→trace→log walk
+   COLOUR night navy ground, ink #dbe5f4; blue = métricas, violeta = traces, laranja = logs
+   TYPE Inter for everything, JetBrains Mono for SQL, ids and config
+   LAYOUT stage fills the window; bar under it (hidden in fullscreen until the mouse moves); notes above the bar */
+:root{color-scheme:dark;--bg:#0b1020;--stage:#12192c;--panel:#18213a;--panel2:#1d2846;--ink:#dbe5f4;--mute:#8d9dba;--line:#2a3654;--m:#7cc5f7;--t:#a98cf5;--l:#f8a66e;--ok:#5fd3a0;--bad:#ff7a7a;--mono:'JetBrains Mono',ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif;overflow:hidden}
+#viewport{position:fixed;inset:0 0 calc(var(--barH,64px) + var(--notesH,0px)) 0;overflow:hidden}
+body.fs #viewport{bottom:var(--notesH,0px)}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:0 0;background:var(--stage);overflow:hidden;box-shadow:0 30px 90px -30px #000}
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .4s ease,visibility 0s linear .4s;overflow:hidden}
+.slide.on{opacity:1;visibility:visible;transition:opacity .4s ease}
+.pad{position:relative;padding:104px 128px 0;height:100%}
+.kicker{font-size:26px;font-weight:600;color:var(--mute);margin:0 0 16px}
+.k-m{color:var(--m)}.k-t{color:var(--t)}.k-l{color:var(--l)}
+h1,h2{letter-spacing:-.02em;font-weight:700;margin:0}
+h2{font-size:64px;line-height:1.06;max-width:1520px}
+h3{font-size:34px;line-height:1.15;margin:0;font-weight:700;letter-spacing:-.01em}
+p{margin:0}
+.lead{font-size:30px;color:var(--mute);margin-top:18px;max-width:1400px}
+.body{font-size:28px;line-height:1.45}
+.small{font-size:24px;line-height:1.45;color:var(--mute)}
+.small b,.body b{color:var(--ink);font-weight:600}
+code,.mono{font-family:var(--mono)}
+.glow{position:absolute;border-radius:50%;filter:blur(120px);opacity:.45;pointer-events:none}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:34px 36px;display:flex;flex-direction:column;gap:12px}
+.card h3{font-size:30px}
+.card.c-m{border-color:color-mix(in srgb,var(--m) 40%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--m) 9%,var(--panel)),var(--panel))}
+.card.c-t{border-color:color-mix(in srgb,var(--t) 40%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--t) 9%,var(--panel)),var(--panel))}
+.card.c-l{border-color:color-mix(in srgb,var(--l) 40%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--l) 9%,var(--panel)),var(--panel))}
+.row{display:flex;gap:32px}
+.grow{flex:1}
+.g2{display:grid;grid-template-columns:repeat(2,1fr);gap:28px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:32px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:24px}
+.mt{margin-top:56px}
+.code{font:24px/1.6 var(--mono);background:#0f1628;border:1px solid var(--line);border-radius:16px;padding:26px 30px;color:#cfd8ea;white-space:pre;overflow:hidden}
+.c-dim{color:#6c7b98}.c-mm{color:var(--m)}.c-tt{color:var(--t)}.c-ll{color:var(--l)}.c-ok{color:var(--ok)}.c-bad{color:var(--bad)}
+.tag{display:inline-block;font-size:18px;font-weight:700;color:#0b1020;background:var(--ok);border-radius:8px;padding:4px 10px;vertical-align:middle;letter-spacing:0}
+.tag.il{background:#c9d2e6}
+.note{position:absolute;left:128px;bottom:56px;font-size:20px;color:var(--mute)}
+.num{font-size:24px;font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums}
+.slide.on .rise{animation:rise .6s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--d,0) * .1s + .1s)}
+@keyframes rise{from{opacity:0;transform:translateY(26px)}}
+
+/* nodes / flows */
+.flow{display:flex;align-items:stretch;gap:0}
+.node{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px 24px;display:flex;flex-direction:column;gap:6px}
+.node .nt{font-size:26px;font-weight:700}
+.node .nd{font-size:21px;color:var(--mute);line-height:1.35}
+.arr{width:56px;flex:none;display:grid;place-items:center;color:#4d5b7c}
+.arr svg{width:40px;height:20px}
+.lane{font-size:22px;font-weight:600;color:var(--mute);margin:0 0 14px}
+
+/* cover */
+#s-capa h1{font-size:132px;line-height:1;max-width:1300px}
+.pills{display:flex;gap:16px;margin-top:56px}
+.pill{font-size:30px;font-weight:600;border-radius:999px;padding:12px 28px;border:1.5px solid currentColor}
+
+/* slide 2: abertura */
+#s-abertura svg{position:absolute;inset:0;width:100%;height:100%}
+
+/* slide 3: caso */
+.tl{display:grid;gap:28px;margin-top:64px}
+.tl div{display:grid;grid-template-columns:150px 1fr;gap:28px;align-items:baseline}
+.tl b{font:600 34px var(--mono);color:var(--l)}
+.tl span{font-size:32px;line-height:1.35}
+.chat{background:#1b2440;border:1px solid var(--line);border-radius:20px;padding:24px 28px;font-size:26px;line-height:1.4}
+.chat small{display:block;font-size:19px;color:var(--mute);margin-bottom:6px}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px 24px;display:flex;align-items:center;gap:16px;font-size:24px}
+.tile i{width:18px;height:18px;border-radius:50%;background:var(--ok);box-shadow:0 0 14px var(--ok);flex:none}
+.tile span{color:var(--mute);margin-left:auto}
+.bigq{position:absolute;left:128px;bottom:96px;font-size:56px;font-weight:700;letter-spacing:-.02em}
+
+/* slide 4/5 */
+.list{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:20px}
+.list li{font-size:32px;line-height:1.35;padding-left:40px;position:relative}
+.list li::before{content:"";position:absolute;left:0;top:.5em;width:16px;height:16px;border-radius:4px;background:var(--li,var(--m))}
+.side{position:absolute;right:96px;top:150px;width:760px;height:780px}
+
+/* tables */
+.tbl{width:100%;border-collapse:collapse;font-size:27px}
+.tbl th{text-align:left;font-size:21px;color:var(--mute);font-weight:600;padding:0 20px 14px 0;border-bottom:1px solid var(--line)}
+.tbl td{padding:20px 20px 20px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl td:first-child{font:600 26px var(--mono);color:var(--m)}
+.tbl .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* charts (svg in stage px) */
+svg text{font-family:Inter,sans-serif}
+.ax{fill:var(--mute);font-size:20px}
+
+/* trace (13) */
+.tr-head{display:flex;justify-content:space-between;align-items:flex-end;gap:40px}
+.real{font-size:22px;color:var(--mute);margin:16px 0 0}
+.btns{display:flex;gap:14px;flex:none}
+.btn{font:600 22px/1 Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 24px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--panel2)}
+.btn[aria-pressed=true]{background:color-mix(in srgb,var(--t) 28%,var(--panel));border-color:var(--t)}
+.btn.fix[aria-pressed=true]{background:color-mix(in srgb,var(--ok) 22%,var(--panel));border-color:var(--ok)}
+.btn:disabled{opacity:.35;cursor:default}
+.btn.pri{background:color-mix(in srgb,var(--l) 25%,var(--panel));border-color:var(--l)}
+.tr-body{display:grid;grid-template-columns:1fr 470px;gap:48px;margin-top:44px}
+.fg{position:relative;height:640px}
+.axis{position:absolute;left:0;right:0;top:0;height:40px;border-bottom:1px solid var(--line)}
+.axis span{position:absolute;top:0;font:20px var(--mono);color:var(--mute);transform:translateX(-50%);white-space:nowrap}
+.axis span:first-child{transform:none}
+.axis span:last-child{transform:translateX(-100%)}
+.bar{position:absolute;left:0;height:64px;border-radius:10px;display:flex;align-items:center;padding:0 20px;font-size:22px;font-weight:600;white-space:nowrap;overflow:hidden;transition:width .9s cubic-bezier(.3,.7,.2,1),opacity .4s}
+#root{top:64px;width:100%;background:color-mix(in srgb,var(--t) 55%,#1a1640);border:1px solid var(--t);cursor:pointer;justify-content:space-between}
+#root .d{font-family:var(--mono);font-weight:500}
+.pulse{animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 10px color-mix(in srgb,var(--t) 25%,transparent)}}
+.rowlbl{position:absolute;left:0;font-size:20px;color:var(--mute)}
+#stripeWrap{position:absolute;left:0;right:0;top:152px;height:330px;opacity:0;transform:scaleX(0);transform-origin:0 50%;transition:transform .8s cubic-bezier(.3,.7,.2,1),opacity .3s}
+#stripeWrap.open{opacity:1;transform:none}
+#stripe{position:absolute;left:0;top:36px;width:100%;height:64px;cursor:crosshair;background:#151d33;border-radius:6px}
+#stripe path{transition:opacity .25s,fill .25s}
+.figs{position:absolute;left:0;right:0;top:150px;display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.figs div{border-top:2px solid var(--t);padding-top:14px}
+.figs b{display:block;font-size:56px;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.figs span{font-size:20px;color:var(--mute)}
+#groups{position:absolute;left:0;right:0;top:152px;display:grid;gap:12px;opacity:0;pointer-events:none;transition:opacity .4s}
+#groups.open{opacity:1;pointer-events:auto}
+.g{display:grid;grid-template-columns:400px 1fr 110px 96px;align-items:center;gap:18px;font-size:22px}
+.g .q{font-family:var(--mono);font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g .track{display:block;height:34px;background:#151d33;border-radius:6px;overflow:hidden}
+.g .fill{display:block;height:100%;width:0;background:var(--t);border-radius:6px;transition:width .9s cubic-bezier(.3,.7,.2,1)}
+.g.other .fill{background:#4a4f7a}
+.g .n{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.g .s{text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
+.g.hd{font-size:18px;color:var(--mute)}
+.g.hd .n,.g.hd .s{font-weight:500;color:var(--mute)}
+#fixed{position:absolute;left:0;right:0;top:152px;opacity:0;pointer-events:none;transition:opacity .4s}
+#fixed.open{opacity:1}
+#fixed .blocks{position:relative;height:64px;margin-top:36px}
+#fixed .blocks i{position:absolute;top:0;height:64px;background:var(--ok);border-radius:4px}
+.cmp{margin-top:56px;display:grid;gap:18px}
+.cmp div{display:grid;grid-template-columns:130px 1fr 300px;align-items:center;gap:18px;font-size:22px}
+.cmp i{display:block;height:28px;border-radius:6px}
+.cmp b{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.foot{position:absolute;left:0;right:0;bottom:0;font-size:22px;color:var(--mute);border-top:1px solid var(--line);padding-top:20px;display:flex;gap:40px}
+.foot b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:32px;height:640px;display:flex;flex-direction:column;gap:14px;overflow:hidden}
+.panel h4{margin:0;font-size:20px;color:var(--mute);font-weight:600}
+.panel .big{font-size:30px;font-weight:700;line-height:1.2;margin:0 0 6px}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:10px 16px;font-size:20px;margin:0}
+.kv dt{color:var(--mute)}
+.kv dd{margin:0;font-family:var(--mono);font-size:18px;overflow-wrap:anywhere}
+.sql{font:18px/1.5 var(--mono);background:#0f1628;border:1px solid var(--line);border-radius:12px;padding:16px;margin:4px 0 0;white-space:pre-wrap;color:#cfd8ea}
+.hint{font-size:22px;color:var(--mute);margin:auto 0 0}
+.hint b{color:var(--t)}
+
+/* 13b */
+.vbars{display:grid;gap:16px;margin-top:40px}
+.vb{display:grid;grid-template-columns:470px 1fr 120px 110px;gap:20px;align-items:center;font-size:24px}
+.vb .q{font:21px var(--mono)}
+.vb i{display:block;height:36px;border-radius:6px;background:var(--t)}
+.vb .n{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.vb .s{text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
+.stat3{display:grid;grid-template-columns:repeat(3,1fr);gap:32px}
+.stat3 div{border-top:2px solid var(--t);padding-top:16px}
+.stat3 b{display:block;font-size:72px;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat3 span{font-size:24px;color:var(--mute)}
+
+/* 14 async timeline */
+.atl{position:relative;height:300px;margin-top:64px}
+.atl .sp{position:absolute;height:84px;border-radius:12px;padding:12px 16px;display:flex;flex-direction:column;justify-content:center;background:color-mix(in srgb,var(--t) 40%,#1a1640);border:1px solid var(--t);overflow:hidden}
+.atl .sp b{font-size:21px;white-space:nowrap}
+.atl .sp span{font:18px var(--mono);color:#d8cdfb;white-space:nowrap}
+.atl .gap{position:absolute;height:84px;border-radius:12px;border:1.5px dashed #56628a;background:repeating-linear-gradient(135deg,transparent 0 12px,#ffffff08 12px 24px);display:grid;place-items:center;font-size:21px;color:var(--mute);text-align:center;line-height:1.25}
+.atl .who{position:absolute;font-size:20px;font-weight:600;color:var(--t)}
+
+/* poll */
+.opts{display:grid;gap:18px;margin-top:48px}
+.opt{display:flex;align-items:center;gap:20px;font:600 30px Inter,sans-serif;color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:22px 28px;cursor:pointer;text-align:left}
+.opt i{width:34px;height:34px;border-radius:9px;border:2px solid #4a587a;flex:none;display:grid;place-items:center}
+.opt[aria-pressed=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--panel))}
+.opt[aria-pressed=true] i{background:var(--c);border-color:var(--c)}
+.opt[aria-pressed=true] i::after{content:"";width:10px;height:18px;border:solid #0b1020;border-width:0 4px 4px 0;transform:translateY(-3px) rotate(45deg)}
+.opt span{font-weight:400;font-size:22px;color:var(--mute)}
+.opt:disabled{cursor:default;opacity:.8}
+.res{display:grid;gap:30px;margin-top:48px}
+.rr{display:grid;grid-template-columns:1fr 90px;gap:8px 20px;align-items:center}
+.rr p{grid-column:1/-1;font-size:24px;color:var(--mute)}
+.rr .tr{height:48px;background:#151d33;border-radius:10px;overflow:hidden}
+.rr .fl{height:100%;width:0;background:var(--c);border-radius:10px;transition:width .8s cubic-bezier(.3,.7,.2,1)}
+.rr b{font-size:40px;text-align:right;font-variant-numeric:tabular-nums}
+.total{font-size:26px;color:var(--mute)}
+.total b{color:var(--ink);font-size:44px}
+.pmsg{font-size:22px;color:var(--mute);margin-top:22px;min-height:33px}
+
+/* 20 correlação */
+.steps{display:flex;gap:12px;flex:none}
+.steps span{font-size:22px;font-weight:600;border:1.5px solid var(--line);color:var(--mute);border-radius:999px;padding:10px 20px;transition:all .3s;white-space:nowrap}
+.steps span.on{color:#0b1020;border-color:transparent}
+.steps span.on.m{background:var(--m)}.steps span.on.t{background:var(--t)}.steps span.on.l{background:var(--l)}
+.cor{position:relative;margin-top:40px;height:600px}
+.cbox{position:absolute;top:0;height:600px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:26px 30px;transition:left .6s cubic-bezier(.3,.7,.2,1),width .6s cubic-bezier(.3,.7,.2,1),opacity .4s;overflow:hidden}
+.cbox h4{margin:0 0 14px;font-size:22px;font-weight:600;color:var(--mute)}
+.cbox h4 b{color:var(--ink)}
+#cChart svg{display:block}
+#cPeak{cursor:pointer}
+.tlist{display:grid;gap:8px}
+.trow{display:grid;grid-template-columns:110px 1fr 120px;gap:16px;align-items:center;font-size:21px;padding:14px 16px;border-radius:12px;background:#151d33;border:1.5px solid transparent;cursor:pointer;text-align:left;color:var(--ink);font-family:Inter,sans-serif}
+.trow:hover{border-color:var(--t)}
+.trow .tm{font-family:var(--mono);color:var(--mute);font-size:19px}
+.trow .du{font:600 21px var(--mono);text-align:right}
+.trow .bb{height:10px;border-radius:5px;background:var(--t);display:block}
+.trow.first{border-color:var(--t);animation:pulse 1.8s ease-in-out infinite}
+.fl20{position:relative;height:330px;margin-top:8px}
+.fl20 .s{position:absolute;height:50px;border-radius:8px;padding:0 14px;display:flex;align-items:center;font-size:19px;font-weight:600;white-space:nowrap;overflow:hidden;background:color-mix(in srgb,var(--t) 40%,#1a1640);border:1px solid color-mix(in srgb,var(--t) 70%,transparent)}
+.fl20 .s.err{background:color-mix(in srgb,var(--bad) 22%,#1a1640);border-color:color-mix(in srgb,var(--bad) 60%,transparent)}
+.fl20 .s.hot{background:var(--l);color:#1a1020;border-color:var(--l);box-shadow:0 0 0 6px color-mix(in srgb,var(--l) 22%,transparent)}
+.tid{font:20px var(--mono);color:var(--mute)}
+.tid b{color:var(--t);font-weight:500}
+.logs{display:grid;gap:10px;font:18px/1.45 var(--mono)}
+.lg{display:grid;grid-template-columns:150px 72px 1fr;gap:12px;padding:12px 14px;background:#151d33;border-radius:10px;border-left:4px solid var(--c,#4a587a)}
+.lg .lv{font-weight:600;color:var(--c)}
+.lg .msg{color:#dbe3f2;font-family:Inter,sans-serif;font-size:19px}
+.lg .msg em{font-style:normal;font-family:var(--mono);color:var(--bad);font-size:17px}
+.lg .t{color:var(--mute)}
+.quote{position:absolute;left:128px;right:128px;bottom:60px;font-size:32px;font-weight:600;opacity:0;transform:translateY(12px);transition:all .6s}
+.quote.on{opacity:1;transform:none}
+
+/* 22 */
+.bigstat{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;margin-top:72px}
+.bigstat div{border-top:3px solid var(--c);padding-top:22px;display:flex;flex-direction:column;gap:12px}
+.bigstat b{font-size:120px;line-height:.95;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.bigstat b small{font-size:44px;font-weight:600;letter-spacing:-.01em;color:var(--mute);margin-left:10px}
+.bigstat p{font-size:25px;line-height:1.4;color:var(--mute)}
+.bigstat p strong{color:var(--ink);font-weight:600}
+.gaps{margin-top:56px;background:color-mix(in srgb,var(--l) 10%,var(--panel));border:1px solid color-mix(in srgb,var(--l) 40%,var(--line));border-radius:18px;padding:24px 30px;font-size:25px;line-height:1.45}
+.gaps b{color:var(--l)}
+
+/* 23 */
+#s-resumo .big3 p{font-size:132px;font-weight:700;letter-spacing:-.03em;line-height:1.08}
+
+/* bar + notes */
+#bar{position:fixed;left:0;right:0;bottom:0;min-height:64px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:#0b1020;border-top:1px solid #1c2640;z-index:5;transition:opacity .3s,transform .3s}
+body.fs.idle #bar{opacity:0;transform:translateY(100%);pointer-events:none}
+body.fs #bar{background:color-mix(in srgb,#0b1020 90%,transparent)}
+#bar button{font:500 14px/1 Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:40px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+#bar button:hover{background:var(--panel2)}
+#bar button:focus-visible,.btn:focus-visible,.opt:focus-visible,.trow:focus-visible{outline:2px solid var(--m);outline-offset:2px}
+#bar button:disabled{opacity:.4;cursor:default}
+#bar svg{width:16px;height:16px;fill:currentColor}
+#count{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+#count b{color:var(--ink)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+#bar .seg button{border:0;border-radius:0;background:transparent;color:var(--mute)}
+#bar .seg button+button{border-left:1px solid var(--line)}
+#bar .seg button[aria-pressed=true]{background:#262f5c;color:var(--ink)}
+#live{font-size:13px;color:var(--mute);display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+#live i{width:9px;height:9px;border-radius:50%;background:#4a587a;flex:none}
+#live.on i{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+#live.off i{background:var(--bad)}
+#backBtn{border-color:var(--t)!important;background:color-mix(in srgb,var(--t) 22%,var(--panel))!important}
+.sp{flex:1}
+#notes{position:fixed;left:0;right:0;bottom:var(--barH,64px);max-height:34vh;overflow:auto;background:#0f1730;border-top:2px solid var(--t);padding:14px max(16px,5vw) 16px;z-index:4;font-size:17px;line-height:1.55}
+body.fs #notes{bottom:0}
+#notes h5{margin:0 0 6px;font-size:13px;color:var(--t);font-weight:600;display:flex;gap:16px}
+#notes h5 span{color:var(--mute);font-weight:500}
+#notes p{margin:0;max-width:90ch}
+#toast{position:fixed;left:50%;bottom:calc(var(--barH,64px) + var(--notesH,0px) + 16px);transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:6;max-width:calc(100vw - 32px)}
+#toast.show{opacity:1}
+@media(max-width:760px){#live span,.sp{display:none}#fsBtn span{display:none}}
+@media(prefers-reduced-motion:reduce){.slide,.bar,#stripeWrap,.g .fill,.cbox,.rr .fl{transition:none!important}.slide.on .rise,.pulse,.trow.first{animation:none!important}}
+</style>
+
+<div id="viewport">
+<div id="stage" role="region" aria-roledescription="apresentação" aria-label="Observabilidade, parte 1">
+
+<!-- 1 capa -->
+<section class="slide" id="s-capa" data-n="1" aria-label="Capa">
+  <div class="glow" style="width:1000px;height:700px;left:-260px;top:-260px;background:#1c3a66"></div>
+  <div class="glow" style="width:1000px;height:800px;right:-280px;bottom:-320px;background:#3b2f78"></div>
+  <svg aria-hidden="true" style="position:absolute;right:110px;top:640px" width="520" height="340" viewBox="0 0 620 620" preserveAspectRatio="xMaxYMid meet">
+    <path d="M20 250 L110 190 L190 220 L270 120 L350 150 L430 60 L520 90 L600 30" fill="none" stroke="#7cc5f7" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>
+    <rect x="20" y="320" width="580" height="34" rx="8" fill="#a98cf5" opacity=".85"/>
+    <rect x="80" y="366" width="300" height="34" rx="8" fill="#a98cf5" opacity=".6"/>
+    <rect x="380" y="366" width="180" height="34" rx="8" fill="#a98cf5" opacity=".45"/>
+    <rect x="120" y="412" width="140" height="34" rx="8" fill="#a98cf5" opacity=".35"/>
+    <g fill="#f8a66e"><rect x="20" y="500" width="420" height="14" rx="7" opacity=".85"/><rect x="20" y="530" width="560" height="14" rx="7" opacity=".6"/><rect x="20" y="560" width="300" height="14" rx="7" opacity=".45"/><rect x="20" y="590" width="480" height="14" rx="7" opacity=".3"/></g>
+  </svg>
+  <div class="pad" style="padding-top:260px">
+    <p class="kicker rise">Encontro Vertical Igrejas 2026 · Parte 1</p>
+    <h1 class="rise" style="--d:1">Os três pilares da observabilidade</h1>
+    <div class="pills rise" style="--d:2"><span class="pill" style="color:var(--m)">Métricas</span><span class="pill" style="color:var(--t)">Traces</span><span class="pill" style="color:var(--l)">Logs</span></div>
+  </div>
+</section>
+
+<!-- 2 abertura -->
+<section class="slide" id="s-abertura" data-n="2" aria-label="Abertura: Monitoring vs Observability">
+  <svg id="scene" viewBox="0 0 2688 1512" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Animação: monitoramento com alertas soltos à esquerda, observabilidade com métricas, traces e logs ligados à direita"></svg>
+</section>
+
+<!-- 3 caso -->
+<section class="slide" id="s-caso" data-n="3" aria-label="O caso de hoje">
+  <div class="glow" style="width:800px;height:600px;right:-200px;top:-200px;background:#5a3a2a"></div>
+  <div class="pad">
+    <p class="kicker k-l">O caso de hoje</p>
+    <h2>Tudo verde, e o usuário esperando</h2>
+    <div style="display:grid;grid-template-columns:1fr 720px;gap:80px">
+      <div class="tl">
+        <div class="rise" style="--d:1"><b>14h02</b><span>Deploy da versão <b>2.3.0</b> do 7vote</span></div>
+        <div class="rise" style="--d:2"><b>14h05</b><span>Chega no canal:</span></div>
+        <div class="rise" style="--d:3"><b></b><p class="chat"><small>#suporte-7vote</small>“Encerrar a votação está demorando e a ATA não saiu.”</p></div>
+      </div>
+      <div class="rise" style="--d:4;margin-top:64px">
+        <p class="lane">O painel às 14h05</p>
+        <div class="tiles">
+          <div class="tile"><i></i>CPU<span>normal</span></div>
+          <div class="tile"><i></i>Memória<span>normal</span></div>
+          <div class="tile"><i></i>Health check<span>200 OK</span></div>
+          <div class="tile"><i></i>Alertas<span>nenhum</span></div>
+        </div>
+      </div>
+    </div>
+    <p class="bigq rise" style="--d:6">Onde está o problema?</p>
+  </div>
+</section>
+
+<!-- 4 monitorar -->
+<section class="slide" id="s-monitorar" data-n="4" aria-label="Monitorar avisa que quebrou">
+  <div class="pad">
+    <p class="kicker k-m">Por que isso importa · 1 de 2</p>
+    <h2>Monitorar avisa que quebrou</h2>
+    <p class="lead">Responde perguntas que já sabíamos fazer.</p>
+    <ul class="list" style="max-width:820px;margin-top:48px">
+      <li class="rise" style="--d:1">A aplicação está no ar?</li>
+      <li class="rise" style="--d:2">A CPU passou de 80%?</li>
+      <li class="rise" style="--d:3">A fila tem mais de 1.000 mensagens?</li>
+    </ul>
+  </div>
+  <svg class="side rise" style="--d:2" viewBox="0 0 760 780" aria-label="Gráfico de CPU cruzando o limite de 80% e disparando um alerta">
+    <rect x="0" y="80" width="760" height="560" rx="22" fill="#18213a" stroke="#2a3654"/>
+    <text x="36" y="136" class="ax" style="font-size:24px;fill:#dbe5f4;font-weight:600">CPU do servidor IIS</text>
+    <line x1="36" y1="260" x2="724" y2="260" stroke="#ff7a7a" stroke-width="3" stroke-dasharray="10 10"/>
+    <text x="724" y="248" text-anchor="end" class="ax" style="fill:#ff7a7a">limite 80%</text>
+    <path d="M36 520 L110 500 L180 510 L250 470 L320 480 L390 420 L460 360 L520 300 L570 230 L620 210 L680 240 L724 220" fill="none" stroke="#7cc5f7" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="560" cy="250" r="16" fill="none" stroke="#ff7a7a" stroke-width="4" class="pulse"/>
+    <line x1="36" y1="600" x2="724" y2="600" stroke="#2a3654"/>
+    <g transform="translate(380 700)"><rect x="-220" y="-40" width="440" height="80" rx="16" fill="#3a1f2a" stroke="#ff7a7a"/><text text-anchor="middle" y="10" style="font-size:28px;font-weight:700;fill:#ffb3b3">ALERTA: CPU &gt; 80%</text></g>
+  </svg>
+</section>
+
+<!-- 5 observar -->
+<section class="slide" id="s-observar" data-n="5" aria-label="Observar ajuda a entender por quê">
+  <div class="pad">
+    <p class="kicker k-t">Por que isso importa · 2 de 2</p>
+    <h2>Observar ajuda a entender por quê</h2>
+    <p class="lead">Responde perguntas novas, que ninguém previu.</p>
+    <ul class="list" style="max-width:900px;margin-top:48px;--li:var(--t)">
+      <li class="rise" style="--d:1">Por que só encerrar a votação ficou lento?</li>
+      <li class="rise" style="--d:2">Por que piorou depois da versão 2.3.0?</li>
+      <li class="rise" style="--d:3">Em qual query, instância ou mensagem o tempo foi gasto?</li>
+    </ul>
+  </div>
+  <svg class="side rise" style="--d:2" viewBox="0 0 760 780" aria-label="Métricas, traces e logs ligados entre si, com uma lupa no ponto de encontro">
+    <g stroke="#3d4b70" stroke-width="3" fill="none"><path d="M180 220 L380 420 L600 220"/><path d="M380 420 L380 640"/></g>
+    <g><circle cx="180" cy="220" r="86" fill="#16253f" stroke="#7cc5f7" stroke-width="3"/><path d="M130 240 L160 210 L185 225 L215 185 L235 195" fill="none" stroke="#7cc5f7" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><text x="180" y="345" text-anchor="middle" style="font-size:26px;font-weight:600;fill:#7cc5f7">Métricas</text></g>
+    <g><circle cx="600" cy="220" r="86" fill="#1f1a3a" stroke="#a98cf5" stroke-width="3"/><rect x="550" y="190" width="100" height="16" rx="4" fill="#a98cf5"/><rect x="565" y="214" width="60" height="16" rx="4" fill="#a98cf5" opacity=".7"/><rect x="580" y="238" width="30" height="16" rx="4" fill="#a98cf5" opacity=".45"/><text x="600" y="345" text-anchor="middle" style="font-size:26px;font-weight:600;fill:#a98cf5">Traces</text></g>
+    <g><circle cx="380" cy="640" r="86" fill="#2c1f19" stroke="#f8a66e" stroke-width="3"/><g stroke="#f8a66e" stroke-width="7" stroke-linecap="round"><path d="M340 615h80M340 640h55M340 665h70"/></g><text x="380" y="765" text-anchor="middle" style="font-size:26px;font-weight:600;fill:#f8a66e">Logs</text></g>
+    <g transform="translate(380 420)"><circle r="64" fill="#12192c" stroke="#dbe5f4" stroke-width="6"/><circle r="30" fill="none" stroke="#a98cf5" stroke-width="4"/><line x1="46" y1="46" x2="96" y2="96" stroke="#dbe5f4" stroke-width="12" stroke-linecap="round"/></g>
+  </svg>
+</section>
+
+<!-- 6 cenarios -->
+<section class="slide" id="s-cenarios" data-n="6" aria-label="Os dois cenários">
+  <div class="pad">
+    <p class="kicker">Nossa stack</p>
+    <h2>Os dois cenários que vão nos acompanhar</h2>
+    <div class="mt rise" style="--d:1">
+      <p class="lane">Monolito · .NET 8 no IIS</p>
+      <div class="flow">
+        <div class="node"><p class="nt">Usuário</p><p class="nd">navegador</p></div>
+        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
+        <div class="node"><p class="nt">Monolito ASP.NET Core</p><p class="nd">sda.acms.web.main</p></div>
+        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
+        <div class="node"><p class="nt">NHibernate</p><p class="nd">mapeia as entidades e gera o SQL</p></div>
+        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
+        <div class="node"><p class="nt">Distribuído</p><p class="nd">dados das pessoas por servidor regional</p></div>
+        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
+        <div class="node"><p class="nt">SQL Server</p><p class="nd">banco do monolito</p></div>
+      </div>
+    </div>
+    <div class="mt rise" style="--d:2">
+      <p class="lane">APIs satélite · .NET em containers</p>
+      <div class="flow">
+        <div class="node"><p class="nt">API 7vote</p><p class="nd">encerra a Votação e grava a Outbox na mesma transação (EF Core)</p></div>
+        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
+        <div class="node"><p class="nt">MassTransit</p><p class="nd">a entrega da Outbox publica VotacaoEncerrada</p></div>
+        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
+        <div class="node"><p class="nt">Amazon SQS</p><p class="nd">fila votacao-encerrada</p></div>
+        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
+        <div class="node"><p class="nt">API Committees</p><p class="nd">o consumer gera a ATA da reunião (EF Core)</p></div>
+      </div>
+    </div>
+    <p class="small rise" style="--d:3;margin-top:40px">Votação é o aggregate root. A Outbox garante que o evento só sai se o encerramento foi salvo. O Quartz roda jobs nos dois cenários.</p>
+  </div>
+</section>
+
+<!-- 7 pilares -->
+<section class="slide" id="s-pilares" data-n="7" aria-label="Os três pilares">
+  <div class="glow" style="width:900px;height:600px;left:-200px;top:-200px;background:#1c3a66"></div>
+  <div class="glow" style="width:900px;height:700px;right:-250px;bottom:-300px;background:#3b2f78"></div>
+  <div class="pad">
+    <p class="kicker">Os três pilares</p>
+    <h2>Três sinais, três perguntas diferentes</h2>
+    <div class="g3" style="margin-top:80px">
+      <article class="card c-m rise" style="min-height:520px">
+        <p style="font-size:28px;font-weight:700;color:var(--m)">Métricas</p>
+        <h3 style="font-size:44px">Quando mudou? Quanto?</h3>
+        <p class="small">O painel do carro: velocidade, temperatura, combustível.</p>
+        <p class="body" style="margin-top:auto;padding-top:22px;border-top:1px solid var(--line);font-size:24px"><b style="color:var(--m)">No 7vote:</b> o p95 de <code style="font-size:21px">POST /votacoes/{id}/encerrar</code> foi de 80 ms para 900 ms às 14h02.</p>
+      </article>
+      <article class="card c-t rise" style="--d:1;min-height:520px">
+        <p style="font-size:28px;font-weight:700;color:var(--t)">Traces</p>
+        <h3 style="font-size:44px">Onde o tempo foi gasto?</h3>
+        <p class="small">O GPS do trajeto: cada trecho e quanto ele demorou.</p>
+        <p class="body" style="margin-top:auto;padding-top:22px;border-top:1px solid var(--line);font-size:24px"><b style="color:var(--t)">No monolito:</b> a tela de Auditoria levou 7,1 s e fez 4.365 queries do NHibernate.</p>
+      </article>
+      <article class="card c-l rise" style="--d:2;min-height:520px">
+        <p style="font-size:28px;font-weight:700;color:var(--l)">Logs</p>
+        <h3 style="font-size:44px">Por que aconteceu?</h3>
+        <p class="small">O diário de bordo: o quê, quando e com quais dados.</p>
+        <p class="body" style="margin-top:auto;padding-top:22px;border-top:1px solid var(--line);font-size:24px"><b style="color:var(--l)">No 7vote:</b> <code style="font-size:21px">Votacao 4812 não encerrada: conflito de concorrência</code>, com o trace_id junto.</p>
+      </article>
+    </div>
+    <p class="rise" style="--d:4;margin-top:72px;font-size:34px;font-weight:600"><span style="color:var(--m)">A métrica avisa</span> <span style="color:var(--mute);font-weight:400">→</span> <span style="color:var(--t)">o trace localiza</span> <span style="color:var(--mute);font-weight:400">→</span> <span style="color:var(--l)">o log explica</span></p>
+  </div>
+</section>
+
+<!-- 8 metricas -->
+<section class="slide" id="s-metricas" data-n="8" aria-label="Métricas: números medidos ao longo do tempo">
+  <div class="pad">
+    <p class="kicker k-m">Pilar 1 · Métricas</p>
+    <h2>Métricas: números medidos ao longo do tempo</h2>
+    <div style="display:grid;grid-template-columns:1fr 900px;gap:56px;margin-top:56px">
+      <div style="display:flex;flex-direction:column;gap:24px">
+        <p class="body rise">Um valor numérico com data e hora, agregado em intervalos (por exemplo, a cada 10 s). É barato de guardar e de consultar por meses.</p>
+        <div class="card c-m rise" style="--d:1"><h3>Bom para</h3><p class="small">Dashboards, alertas e tendências: subiu, caiu, mudou depois do deploy?</p></div>
+        <div class="card rise" style="--d:2"><h3>Não serve para</h3><p class="small">Contar a história de uma requisição específica. Para isso existem traces e logs.</p></div>
+      </div>
+<pre class="code rise" style="--d:2"><span class="c-dim"># nome</span>
+trace.aspnet_core.request.duration
+
+<span class="c-dim"># tags: o “onde” e o “quem”</span>
+<span class="c-mm">service:api-7vote  env:prod  version:2.3.0</span>
+<span class="c-mm">resource_name:POST /votacoes/{id}/encerrar</span>
+<span class="c-mm">host:i-0a12</span>  <span class="c-dim">(uma série por instância)</span>
+
+<span class="c-dim"># pontos: valor e momento</span>
+0,082 s   14:01:50
+0,079 s   14:02:00
+0,904 s   14:02:20  <span class="c-ll">← algo mudou</span></pre>
+    </div>
+  </div>
+</section>
+
+<!-- 9 tipos -->
+<section class="slide" id="s-tipos" data-n="9" aria-label="Os tipos de métrica no Datadog">
+  <div class="pad">
+    <p class="kicker k-m">Pilar 1 · Métricas</p>
+    <h2>Os tipos de métrica no Datadog</h2>
+    <div style="display:grid;grid-template-columns:1fr 640px;gap:64px;margin-top:56px">
+      <table class="tbl rise" style="--d:1">
+        <tr><th style="width:24%">Tipo</th><th style="width:36%">O que representa</th><th>Exemplo no 7vote</th></tr>
+        <tr><td>COUNT</td><td>Total de eventos no intervalo</td><td>Votos registrados a cada 10 s</td></tr>
+        <tr><td>GAUGE</td><td>A foto do momento: o último valor medido</td><td>Mensagens visíveis na fila do SQS</td></tr>
+        <tr><td>DISTRIBUTION</td><td>Todos os valores, com percentis calculados no Datadog</td><td>p95 de <code style="font-size:22px">POST /votacoes/{id}/encerrar</code> somando todas as instâncias</td></tr>
+      </table>
+      <div class="rise" style="--d:2">
+        <p class="lane">100 requisições, da mais rápida à mais lenta</p>
+        <svg id="dist" width="640" height="420" viewBox="0 0 640 420" aria-label="Cem requisições ordenadas: quase todas rápidas, poucas muito lentas"></svg>
+      </div>
+    </div>
+    <p class="rise" style="--d:3;margin-top:48px;font-size:38px;font-weight:700">Média 180 ms, p99 4,2 s. <span style="color:var(--m)">A média esconde quem está sofrendo.</span></p>
+  </div>
+</section>
+
+<!-- 10 RED -->
+<section class="slide" id="s-red" data-n="10" aria-label="Por onde começar: RED e saturação">
+  <div class="pad">
+    <p class="kicker k-m">Pilar 1 · Métricas</p>
+    <h2>Por onde começar: RED + saturação</h2>
+    <p class="lead">Com várias instâncias por API, olhe cada métrica por instância e no total.</p>
+    <div class="g2" style="margin-top:56px">
+      <div class="card c-m rise" style="--d:1"><h3><span style="color:var(--m)">R</span> · Rate (volume)</h3><p class="small">Requisições por segundo por endpoint e mensagens por segundo por consumer. O APM gera a partir dos traces.</p></div>
+      <div class="card c-m rise" style="--d:2"><h3><span style="color:var(--m)">E</span> · Errors (erros)</h3><p class="small">% de respostas 5xx e de mensagens que falharam ou foram para a fila de erro.</p></div>
+      <div class="card c-m rise" style="--d:3"><h3><span style="color:var(--m)">D</span> · Duration (latência)</h3><p class="small">p50, p95 e p99 por endpoint. A média esconde o usuário que esperou 3 segundos.</p></div>
+      <div class="card c-l rise" style="--d:4"><h3><span style="color:var(--l)">+</span> Saturação (o que está enchendo)</h3><p class="small">Fila do SQS crescendo, Outbox acumulando, thread pool e GC do .NET, CPU e memória dos containers e do servidor IIS.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 11 o que a métrica não conta -->
+<section class="slide" id="s-naoconta" data-n="11" aria-label="O que a métrica não conta">
+  <div class="pad">
+    <p class="kicker k-m">Pilar 1 · Métricas</p>
+    <h2>Subiu. Mas qual requisição? Em qual parte do código?</h2>
+    <div class="card rise" style="--d:1;margin-top:56px;padding:28px 32px">
+      <p class="small" style="font-size:22px"><b>p95</b> de POST /votacoes/{id}/encerrar · api-7vote · prod</p>
+      <svg id="p95a" width="1600" height="520" viewBox="0 0 1600 520" aria-label="p95 estável em 80 ms até 14h02, depois perto de 900 ms"></svg>
+    </div>
+  </div>
+</section>
+
+<!-- 12 traces -->
+<section class="slide" id="s-traces" data-n="12" aria-label="Traces: a jornada de uma requisição">
+  <div class="pad">
+    <p class="kicker k-t">Pilar 2 · Traces</p>
+    <h2>Traces: a jornada de uma requisição</h2>
+    <div style="display:grid;grid-template-columns:640px 1fr;gap:56px;margin-top:56px">
+      <div style="display:grid;gap:22px">
+        <div class="card c-t rise" style="--d:1"><h3>Trace</h3><p class="small">A requisição inteira, do clique até a resposta (ou da publicação até o consumo).</p></div>
+        <div class="card c-t rise" style="--d:2"><h3>Span</h3><p class="small">Cada etapa: endpoint, query, chamada HTTP, mensagem. Tem duração, serviço, tags e erro.</p></div>
+        <div class="card c-t rise" style="--d:3"><h3>trace_id</h3><p class="small">Viaja entre serviços nos headers e liga todos os spans no mesmo trace.</p></div>
+      </div>
+      <div class="rise" style="--d:3">
+        <p class="lane">O mesmo trace, visto como árvore de spans</p>
+<pre class="code" style="font-size:22px"><span class="c-dim">trace_id 6b0eb7d7…600e7f</span>
+<span class="c-tt">sda.acms.web.main</span>  GET /api/auditing/auditingprocess
+├─ <span class="c-ll">sqlserver</span>  SELECT … FROM auditing.BalanceProof
+├─ <span class="c-ll">sqlserver</span>  SELECT … FROM auditing.Status
+├─ <span class="c-ll">sqlserver</span>  SELECT … FROM auditing.BalanceProofItem
+├─ <span class="c-ll">sqlserver</span>  SELECT … FROM auditing.BalanceProofItem
+├─ <span class="c-ll">sqlserver</span>  SELECT … FROM auditing.BalanceProofItem
+└─ <span class="c-dim">… mais de 4 mil iguais a estas</span></pre>
+        <p class="small" style="margin-top:20px">Cada linha é um span. O pai só termina depois de todos os filhos.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 13 trace da auditoria -->
+<section class="slide" id="s-auditoria" data-n="13" aria-label="Trace da Auditoria">
+  <div class="pad">
+    <div class="tr-head">
+      <div>
+        <p class="kicker k-t">Traces · exemplo real do monolito</p>
+        <h2>Onde foram os 7 segundos da Auditoria?</h2>
+      </div>
+      <div class="btns">
+        <button class="btn" id="bGroup" aria-pressed="false" disabled>Agrupar por query</button>
+        <button class="btn fix" id="bFix" aria-pressed="false" disabled>Com carga em lote</button>
+      </div>
+    </div>
+    <div class="tr-body">
+      <div class="fg">
+        <div class="axis" id="axis"></div>
+        <div class="bar pulse" id="root" role="button" tabindex="0" aria-label="Abrir o span GET /api/auditing/auditingprocess"><span>GET /api/auditing/auditingprocess</span><span class="d" id="rootD">7,1 s</span></div>
+        <div id="stripeWrap">
+          <span class="rowlbl">SQL Server · 4.365 spans, 3,7 s no banco · passe o mouse na faixa</span>
+          <svg id="stripe" preserveAspectRatio="none" aria-label="Faixa com os 4.365 spans de SQL ao longo do tempo"></svg>
+          <div class="figs"><div><b>291</b><span>processos na lista</span></div><div><b>4.365</b><span>queries, 15 por processo</span></div><div><b>3,7 s</b><span>só de banco, 52% do total</span></div></div>
+        </div>
+        <div id="groups"></div>
+        <div id="fixed">
+          <span class="rowlbl">SQL Server · 6 queries, uma por tipo <span class="tag">Ilustrativo</span></span>
+          <div class="blocks" id="fixBlocks"></div>
+          <div class="cmp">
+            <div><span>Hoje</span><i style="background:var(--t);width:100%"></i><b>4.365 queries · 7,1 s</b></div>
+            <div><span>Em lote</span><i style="background:var(--ok);width:14%"></i><b>6 queries · ~1 s</b></div>
+          </div>
+        </div>
+        <div class="foot"><span>Este endpoint nas últimas 24 h:</span><span><b>226</b> requisições</span><span>p50 <b>0,97 s</b></span><span>p95 <b>11,3 s</b></span><span>máx. <b>87 s</b></span></div>
+      </div>
+      <aside class="panel" id="panel" aria-live="polite"></aside>
+    </div>
+  </div>
+</section>
+
+<!-- 13b visa net -->
+<section class="slide" id="s-visanet" data-n="13b" aria-label="Outro N+1 real: pagamentos Visa Net">
+  <div class="pad">
+    <p class="kicker k-t">Traces · outro exemplo real <span class="tag il" style="margin-left:10px">Opcional</span></p>
+    <h2>No lote de pagamentos, o mesmo padrão</h2>
+    <p class="lead"><code style="font-size:26px">POST /api/payment/visa-net/management/process-payments</code></p>
+    <div class="stat3 rise" style="--d:1;margin-top:48px">
+      <div><b>19,3 s</b><span>de requisição</span></div>
+      <div><b>5.719</b><span>queries no SQL Server</span></div>
+      <div><b>9,8 s</b><span>só de banco</span></div>
+    </div>
+    <div class="vbars rise" style="--d:2" id="vbars"></div>
+    <p class="small" style="margin-top:36px">Para cada pagamento do arquivo, o código busca de novo o período e o departamento e grava um por um.</p>
+  </div>
+</section>
+
+<!-- 14 async -->
+<section class="slide" id="s-async" data-n="14" aria-label="O trace atravessa a fila">
+  <div class="pad">
+    <p class="kicker k-t">Traces · APIs satélite</p>
+    <h2>No fluxo assíncrono, o trace atravessa a fila</h2>
+    <div class="atl rise" style="--d:1" id="atl"></div>
+    <div class="g3 rise" style="--d:2;margin-top:24px">
+      <div class="card"><h3>O trace_id viaja na mensagem</h3><p class="small">O tracer instrumenta o SQS; o MassTransit 8 gera spans no padrão OpenTelemetry.</p></div>
+      <div class="card"><h3>A Outbox publica depois</h3><p class="small">A publicação acontece depois do commit, em outra execução: confira se aparece um trace só ou dois.</p></div>
+      <div class="card"><h3>O buraco é espera</h3><p class="small">Os intervalos entre spans são Outbox e fila. As métricas de fila explicam esse buraco.</p></div>
+    </div>
+    <p class="note">Valores ilustrativos.</p>
+  </div>
+</section>
+
+<!-- 15 dotnet -->
+<section class="slide" id="s-dotnet" data-n="15" aria-label="Como o .NET cria os spans">
+  <div class="pad">
+    <p class="kicker k-t">Pilar 2 · Traces</p>
+    <h2>Como o .NET cria os spans sem mudar o código</h2>
+    <div class="g4" style="margin-top:56px">
+      <div class="card c-t rise" style="--d:1"><p class="num">1</p><h3>O runtime carrega o tracer</h3><p class="small">Ao iniciar, o CLR vê as variáveis CORECLR_* e carrega o tracer do Datadog pela Profiling API.</p></div>
+      <div class="card c-t rise" style="--d:2"><p class="num">2</p><h3>Bibliotecas viram spans</h3><p class="small">ASP.NET Core, HttpClient, Flurl, SqlClient, Npgsql e AWS SDK ganham medição: início, duração, tags e erro.</p></div>
+      <div class="card c-t rise" style="--d:3"><p class="num">3</p><h3>O contexto segue o async</h3><p class="small">O span ativo acompanha o async/await: a query feita no controller vira filha do span da requisição.</p></div>
+      <div class="card c-t rise" style="--d:4"><p class="num">4</p><h3>O trace_id vai nos headers</h3><p class="small">Em chamadas HTTP e mensagens, o serviço seguinte continua o mesmo trace.</p></div>
+    </div>
+    <div class="g2" style="margin-top:28px">
+      <div class="card rise" style="--d:5"><h3>E o NHibernate e o EF Core?</h3><p class="small">Não têm integração própria, e nem precisam: o SQL que eles geram passa pelo ADO.NET (SqlClient e Npgsql), que é instrumentado. Cada query aparece como span.</p></div>
+      <div class="card rise" style="--d:6"><h3>Spans de negócio</h3><p class="small">Para medir um trecho do domínio, como <code>Votacao.Encerrar()</code>, crie spans com Datadog.Trace ou ActivitySource. Só um profiler CLR por processo.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 16 agent -->
+<section class="slide" id="s-agent" data-n="16" aria-label="O papel do Agent">
+  <div class="pad">
+    <p class="kicker k-t">Pilar 2 · Traces</p>
+    <h2>Do processo até o Datadog: o papel do Agent</h2>
+    <div class="flow rise" style="--d:1;margin-top:64px">
+      <div class="node" style="padding:30px"><p class="nt">Aplicação .NET</p><p class="nd">com o tracer no mesmo processo; gera spans e escreve logs em JSON</p></div>
+      <div class="arr" style="width:220px;flex-direction:column;gap:6px"><svg viewBox="0 0 40 20" style="width:160px"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="2" fill="none"/></svg><span class="small" style="font-size:19px;text-align:center">spans pela porta 8126<br>logs por arquivo ou stdout</span></div>
+      <div class="node" style="padding:30px;border-color:var(--t);background:color-mix(in srgb,var(--t) 12%,var(--panel))"><p class="nt">Datadog Agent</p><p class="nd">no mesmo servidor ou num container ao lado</p></div>
+      <div class="arr" style="width:220px;flex-direction:column;gap:6px"><svg viewBox="0 0 40 20" style="width:160px"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="2" fill="none"/></svg><span class="small" style="font-size:19px;text-align:center">HTTPS com a API key</span></div>
+      <div class="node" style="padding:30px"><p class="nt">Datadog (nuvem)</p><p class="nd">APM, Logs, Métricas, dashboards e alertas</p></div>
+    </div>
+    <div class="g3" style="margin-top:48px">
+      <div class="card rise" style="--d:2"><p class="num">1</p><h3>Recebe</h3><p class="small">O tracer manda os spans em lotes para o Agent local. A aplicação nunca fala direto com o Datadog.</p></div>
+      <div class="card rise" style="--d:3"><p class="num">2</p><h3>Processa</h3><p class="small">Calcula as métricas de trace (requisições, erros, latência) e aplica a amostragem.</p></div>
+      <div class="card rise" style="--d:4"><p class="num">3</p><h3>Envia</h3><p class="small">Manda tudo por HTTPS: traces, logs, métricas do host e métricas custom.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 17 enquete -->
+<section class="slide" id="s-enquete" data-n="17" aria-label="Enquete">
+  <div class="glow" style="width:900px;height:700px;right:-250px;top:-250px;background:#3b2f78"></div>
+  <div class="pad">
+    <p class="kicker">Enquete ao vivo</p>
+    <h2>Qual pilar você já usa no dia a dia?</h2>
+    <div style="display:grid;grid-template-columns:720px 1fr;gap:96px">
+      <div>
+        <div class="opts" id="opts"></div>
+        <p class="pmsg" id="pmsg">Pode marcar mais de uma.</p>
+      </div>
+      <div>
+        <div class="res" id="res"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:40px">
+          <p class="total"><b id="ptotal">0</b> <span id="ptotalW">respostas</span></p>
+          <button class="btn" id="pReset" hidden>Zerar votos</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 18 logs -->
+<section class="slide" id="s-logs" data-n="18" aria-label="Logs: o detalhe do que aconteceu">
+  <div class="pad">
+    <p class="kicker k-l">Pilar 3 · Logs</p>
+    <h2>Logs: o detalhe do que aconteceu</h2>
+    <div style="display:grid;grid-template-columns:660px 1fr;gap:48px;margin-top:56px">
+      <div class="rise" style="--d:1">
+        <p class="lane">Texto livre</p>
+        <p class="code" style="white-space:normal;font-size:23px">2026-12-01 14:02:11 WARN Votacao 4812 não encerrada: conflito de concorrência</p>
+        <p class="small" style="margin-top:18px">Fácil de ler, difícil de filtrar, contar ou ligar a um trace.</p>
+      </div>
+      <div class="rise" style="--d:2">
+        <p class="lane">Estruturado (JSON)</p>
+<pre class="code" style="font-size:22px">{
+  "@t": "2026-12-01T14:02:11.482Z",
+  "@l": "Warning",
+  "@mt": "Votacao {VotacaoId} não encerrada: {Motivo}",
+  "VotacaoId": 4812,
+  "Motivo": "conflito de concorrência",
+  <span class="c-tt">"dd_service": "api-7vote",</span>
+  <span class="c-tt">"dd_env": "prod",</span>
+  <span class="c-tt">"dd_version": "2.3.0",</span>
+  <span class="c-tt">"dd_trace_id": "4120998873160251357",</span>
+  <span class="c-tt">"dd_span_id": "8805337210946615124"</span>
+}</pre>
+        <p class="small" style="margin-top:18px">Cada propriedade vira campo pesquisável. Os campos <span style="color:var(--t)">dd_*</span> são injetados pelo tracer e ligam o log ao trace.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 19 logs praticas -->
+<section class="slide" id="s-logspraticas" data-n="19" aria-label="Logs úteis e que cabem no orçamento">
+  <div class="pad">
+    <p class="kicker k-l">Pilar 3 · Logs</p>
+    <h2>Logs úteis, e que cabem no orçamento</h2>
+    <div class="g2" style="margin-top:56px">
+      <div class="card c-l rise" style="--d:1"><h3>Estruturado sempre</h3><p class="small">Propriedades nomeadas no template: <code>"Votacao {VotacaoId} encerrada"</code>, nunca interpolação de string.</p></div>
+      <div class="card c-l rise" style="--d:2"><h3>Nível certo</h3><p class="small">Information para eventos de negócio; Warning e Error para o que pede ação; Debug desligado em produção.</p></div>
+      <div class="card c-l rise" style="--d:3"><h3>Eventos do domínio</h3><p class="small">Logue quando o aggregate muda de estado (VotacaoAberta, VotacaoEncerrada), sempre com o Id.</p></div>
+      <div class="card c-l rise" style="--d:4"><h3>Nada sensível, nada em excesso</h3><p class="small">Sem CPF, token ou senha. Evite log por item dentro de loop e de health check: volume vira custo.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 20 correlação -->
+<section class="slide" id="s-correlacao" data-n="20" aria-label="Correlação: do pico ao log">
+  <div class="pad">
+    <div class="tr-head">
+      <div>
+        <p class="kicker">Correlação · o caso do slide 3</p>
+        <h2>Do pico ao log, em três cliques</h2>
+      </div>
+      <div class="steps" id="steps"><span class="m">1 · Métrica: quando</span><span class="t">2 · Trace: onde</span><span class="l">3 · Log: por quê</span></div>
+    </div>
+    <div class="cor" id="cor">
+      <div class="cbox" id="cChart">
+        <h4><b>p95</b> de POST /votacoes/{id}/encerrar · api-7vote · <span id="cHint" style="color:var(--l)">clique no pico</span></h4>
+        <svg id="p95b" width="1600" height="500" viewBox="0 0 1600 500" aria-label="p95 com o deploy 2.3.0 às 14h02 e o pico logo depois"></svg>
+      </div>
+      <div class="cbox" id="cFlame">
+        <h4>Trace de <b>1,4 s</b> · api-7vote</h4>
+        <p class="tid">trace_id <b>4120998873160251357</b></p>
+        <div class="fl20" id="fl20"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px">
+          <p class="small" style="font-size:21px">Três UPDATE em Votacao: dois com erro, o último com 620 ms.</p>
+          <button class="btn pri" id="bLogs">Ver logs deste trace</button>
+        </div>
+      </div>
+      <div class="cbox" id="cTraces">
+        <h4>Traces de 14:02 a 14:03 · <b>ordenados por duração</b></h4>
+        <div class="tlist" id="tlist"></div>
+      </div>
+      <div class="cbox" id="cLogs">
+        <h4>Logs com <b>@dd.trace_id:4120998873160251357</b></h4>
+        <div class="logs" id="logs"></div>
+      </div>
+    </div>
+    <div style="position:absolute;right:128px;bottom:56px;display:flex;gap:20px;align-items:center">
+      <span class="small" style="font-size:20px">Dados ilustrativos, montados a partir do caso do 7vote.</span>
+      <button class="btn" id="bRestart">Voltar ao início</button>
+    </div>
+    <p class="quote" id="quote" style="right:560px">Do “algo está errado” ao “é isto aqui”, sem abrir o servidor e sem procurar log no escuro.</p>
+  </div>
+</section>
+
+<!-- 21 cola -->
+<section class="slide" id="s-cola" data-n="21" aria-label="Duas configurações ligam os pilares">
+  <div class="pad">
+    <p class="kicker">No Datadog</p>
+    <h2>Duas configurações ligam os pilares</h2>
+    <div class="g2" style="margin-top:56px">
+      <div class="card c-t rise" style="--d:1">
+        <h3>Unified service tagging</h3>
+        <p class="small">Três tags reservadas, iguais em métricas, traces e logs: env, service e version.</p>
+<pre class="code" style="margin:8px 0">DD_ENV=prod
+DD_SERVICE=api-7vote
+DD_VERSION=2.3.0</pre>
+        <p class="small">Com version dá para comparar antes e depois de cada deploy.</p>
+      </div>
+      <div class="card c-l rise" style="--d:2">
+        <h3>trace_id dentro do log</h3>
+        <p class="small">O tracer .NET injeta dd_trace_id e dd_span_id nos logs (Serilog, NLog, log4net e ILogger).</p>
+<pre class="code" style="margin:8px 0">DD_LOGS_INJECTION=true
+<span class="c-dim"># ligado por padrão desde o tracer 3.24.0</span></pre>
+        <p class="small">Logs em JSON. Às vezes o pipeline de logs precisa de um remapper de trace_id.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 22 hoje -->
+<section class="slide" id="s-hoje" data-n="22" aria-label="O que já temos hoje no Datadog">
+  <div class="pad">
+    <p class="kicker">Onde estamos · dados de 01/12/2026</p>
+    <h2>O que já temos hoje no Datadog</h2>
+    <div class="bigstat">
+      <div class="rise" style="--d:1;--c:var(--t)"><b>28</b><p><strong>serviços com traces em produção</strong>, do monolito (sda.acms.web.main) às APIs satélite, como api-7vote e api-committees.</p></div>
+      <div class="rise" style="--d:2;--c:var(--m)"><b>8<small>dashboards</small></b><p><strong>e 30 monitores</strong> (19 de métrica e 11 synthetics), entre eles ACMS Main e ACMS Infra. <strong>15 estão em “No Data”</strong> hoje.</p></div>
+      <div class="rise" style="--d:3;--c:var(--l)"><b>6</b><p><strong>serviços mandam logs</strong>, e poucos com trace_id: no api-7vote, 329 de 3.077 logs nas últimas 24 h.</p></div>
+    </div>
+    <p class="gaps rise" style="--d:4"><b>Lacunas:</b> o monolito ainda não manda logs para o Datadog, e as exceptions dele não aparecem nos spans, porque o pacote Datadog.Trace ainda não está em produção.</p>
+  </div>
+</section>
+
+<!-- 23 resumo -->
+<section class="slide" id="s-resumo" data-n="23" aria-label="Resumo">
+  <div class="glow" style="width:1000px;height:700px;left:-260px;top:-260px;background:#1c3a66"></div>
+  <div class="glow" style="width:1000px;height:800px;right:-280px;bottom:-320px;background:#3b2f78"></div>
+  <div class="pad" style="padding-top:200px">
+    <div class="big3">
+      <p class="rise" style="color:var(--m)">Métricas avisam.</p>
+      <p class="rise" style="--d:3;color:var(--t)">Traces localizam.</p>
+      <p class="rise" style="--d:6;color:var(--l)">Logs explicam.</p>
+    </div>
+    <p class="lead rise" style="--d:9;margin-top:64px">Próximo encontro: Datadog na prática, com APM, Log Explorer, dashboards e monitores dos nossos serviços.</p>
+  </div>
+</section>
+
+</div>
+</div>
+
+<div id="notes" hidden><h5>Notas do apresentador <span id="notesSrc"></span></h5><p id="notesText"></p></div>
+<div id="toast" role="status"></div>
+
+<nav id="bar" aria-label="Navegação da apresentação">
+  <button id="prev" type="button" aria-label="Slide anterior"><svg viewBox="0 0 16 16"><path d="M10.5 2 4.5 8l6 6 1.4-1.4L7.3 8l4.6-4.6z"/></svg></button>
+  <button id="next" type="button" aria-label="Próximo slide"><svg viewBox="0 0 16 16"><path d="M5.5 2 4.1 3.4 8.7 8l-4.6 4.6L5.5 14l6-6z"/></svg></button>
+  <span id="count"></span>
+  <span class="sp"></span>
+  <span id="live" title="Sincronização"><i></i><span id="liveTxt">Sem sincronização</span></span>
+  <button id="backBtn" type="button" hidden>Voltar para o apresentador</button>
+  <div class="seg" role="group" aria-label="Modo" id="modes">
+    <button type="button" data-mode="apresentador" aria-pressed="false" hidden>Apresentador</button>
+    <button type="button" data-mode="livre" aria-pressed="true">Navegar sozinho</button>
+    <button type="button" data-mode="acompanhar" aria-pressed="false">Acompanhar</button>
+  </div>
+  <button id="fsBtn" type="button"><svg viewBox="0 0 16 16"><path d="M1 1h5v2H3v3H1zm9 0h5v5h-2V3h-3zM1 10h2v3h3v2H1zm12 0h2v5h-5v-2h3z"/></svg><span>Tela cheia</span></button>
+</nav>
+
+<script>
+(function(){
+/*ENGINE*/
+window.__opening = {
+  start(svgEl){ build(svgEl); pending.forEach(f => f()); },
+  render(t){ for (let i = 0; i < up.length; i++) up[i](t); }
+};
+}
+})();
+</script>
+
+<script>
+/*APP*/
+</script>

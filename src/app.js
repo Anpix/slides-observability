@@ -1,0 +1,427 @@
+{
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const slides = $$('.slide');
+const N = slides.length;
+const fmt = (x, d = 2) => x.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const nInt = x => x.toLocaleString('pt-BR');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let cur = 0;
+const MOD = {};          // módulos interativos: id do slide -> {get, set}
+let applying = false;    // aplicando estado do apresentador (não reemitir)
+
+/* ================= escala do palco ================= */
+const stage = $('#stage'), vp = $('#viewport'), bar = $('#bar'), notesEl = $('#notes');
+function fit(){
+  const b = document.body.style;
+  b.setProperty('--barH', (document.body.classList.contains('fs') ? 0 : bar.offsetHeight) + 'px');
+  b.setProperty('--notesH', (notesEl.hidden ? 0 : notesEl.offsetHeight) + 'px');
+  const w = vp.clientWidth, h = vp.clientHeight, s = Math.min(w / 1920, h / 1080);
+  stage.style.transform = `scale(${s}) translate(-50%,-50%)`;
+}
+const ro = new ResizeObserver(fit); ro.observe(document.body); ro.observe(bar); ro.observe(notesEl);
+
+/* ================= navegação ================= */
+function go(i, opts = {}){
+  i = Math.max(0, Math.min(N - 1, i));
+  const changed = i !== cur;
+  slides.forEach((s, k) => { s.classList.toggle('on', k === i); s.setAttribute('aria-hidden', k !== i); if (k === i) s.removeAttribute('inert'); else s.setAttribute('inert', ''); });
+  cur = i;
+  $('#count').innerHTML = `<b>${slides[i].dataset.n}</b> / 23`;
+  $('#prev').disabled = i === 0; $('#next').disabled = i === N - 1;
+  try { history.replaceState(null, '', '#slide-' + (i + 1)); } catch (e) {}
+  renderNotes();
+  anim.sync();
+  if (changed && !opts.remote) userAct();
+}
+function step(d){ go(cur + d); }
+$('#prev').onclick = () => step(-1);
+$('#next').onclick = () => step(1);
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea')) return;
+  const k = e.key;
+  if (k === ' ' && e.target.closest('button,[role=button]')) return;
+  if (['ArrowRight', 'PageDown', ' '].includes(k)) { e.preventDefault(); step(1); }
+  else if (['ArrowLeft', 'PageUp'].includes(k)) { e.preventDefault(); step(-1); }
+  else if (k === 'Home') go(0);
+  else if (k === 'End') go(N - 1);
+  else if (k === 'f' || k === 'F') toggleFs();
+  else if ((k === 'n' || k === 'N') && S.owner) setMode(mode === 'apresentador' ? 'livre' : 'apresentador');
+});
+let tx = null;
+stage.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
+stage.addEventListener('touchend', e => { if (tx == null) return; const d = e.changedTouches[0].clientX - tx; if (Math.abs(d) > 60) step(d < 0 ? 1 : -1); tx = null; });
+window.addEventListener('hashchange', () => { const m = location.hash.match(/^#slide-(\d+)$/); if (m && +m[1] - 1 !== cur) go(+m[1] - 1); });
+
+/* ================= tela cheia ================= */
+function toggleFs(){
+  try { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => toast('O navegador não liberou a tela cheia aqui.')); }
+  catch (e) { toast('O navegador não liberou a tela cheia aqui.'); }
+}
+$('#fsBtn').onclick = toggleFs;
+document.addEventListener('fullscreenchange', () => {
+  const on = !!document.fullscreenElement;
+  document.body.classList.toggle('fs', on);
+  $('#fsBtn span').textContent = on ? 'Sair da tela cheia' : 'Tela cheia';
+  fit(); poke();
+});
+let idleT;
+function poke(){ document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 2200); }
+document.addEventListener('mousemove', poke);
+let toastT;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3400); }
+
+/* ================= abertura animada ================= */
+const anim = (() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const idx = slides.indexOf($('#s-abertura'));
+  let ok = false, t = 2.6, last = null, running = false;
+  try { window.__opening.start($('#scene')); window.__opening.render(t); ok = true; } catch (e) { console.warn(e); }
+  function loop(now){
+    if (!running) return;
+    if (last !== null) t = (t + (now - last) / 1000) % 6;
+    last = now; window.__opening.render(t); requestAnimationFrame(loop);
+  }
+  return { sync(){
+    const want = ok && !reduce && cur === idx && !document.hidden;
+    if (want && !running) { running = true; last = null; requestAnimationFrame(loop); }
+    if (!want) running = false;
+  } };
+})();
+document.addEventListener('visibilitychange', () => anim.sync());
+
+/* ================= gráficos estáticos ================= */
+// slide 9: 100 requisições ordenadas (ilustrativo: média 180 ms, p99 4,2 s)
+{
+  let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+  const v = []; for (let i = 0; i < 95; i++) v.push(55 + r() * 50);
+  const k = 7600 / v.reduce((a, b) => a + b, 0); for (let i = 0; i < 95; i++) v[i] *= k;
+  v.push(250, 350, 500, 4200, 5100); v.sort((a, b) => a - b);
+  const W = 640, H = 420, L = 70, B = 360, T = 30, max = 5200, y = ms => B - ms / max * (B - T), bw = (W - L - 10) / 100;
+  const bars = v.map((ms, i) => `<rect x="${(L + i * bw).toFixed(1)}" y="${y(ms).toFixed(1)}" width="${(bw - 1).toFixed(1)}" height="${(B - y(ms)).toFixed(1)}" fill="${i === 98 ? '#f8a66e' : '#7cc5f7'}" opacity="${i === 98 ? 1 : .85}"/>`).join('');
+  const mean = y(180);
+  $('#dist').innerHTML = `${[0, 1, 2, 3, 4, 5].map(sx => `<line x1="${L}" x2="${W}" y1="${y(sx * 1000)}" y2="${y(sx * 1000)}" stroke="#2a3654"/><text x="${L - 12}" y="${y(sx * 1000) + 7}" text-anchor="end" class="ax">${sx} s</text>`).join('')}${bars}
+  <line x1="${L}" x2="${W}" y1="${mean}" y2="${mean}" stroke="#dbe5f4" stroke-width="3" stroke-dasharray="8 6"/>
+  <text x="${L + 16}" y="${mean - 14}" style="font-size:22px;font-weight:700;fill:#dbe5f4;paint-order:stroke;stroke:#12192c;stroke-width:6px">média 180 ms</text>
+  <text x="${L + 98 * bw - 14}" y="${y(4200) + 6}" text-anchor="end" style="font-size:22px;font-weight:700;fill:#f8a66e;paint-order:stroke;stroke:#12192c;stroke-width:6px">p99 4,2 s</text>
+  <text x="${L}" y="${B + 40}" class="ax">mais rápida</text><text x="${W}" y="${B + 40}" text-anchor="end" class="ax">mais lenta</text>`;
+}
+// séries p95 (ilustrativas) 13:50 → 14:20, a cada 30 s
+const P95 = (() => {
+  let s = 5; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+  const pts = []; for (let i = 0; i <= 60; i++) { const min = 50 + i / 2; const after = min >= 62.5; pts.push({ min, v: after ? 860 + r() * 90 + (i === 26 ? 60 : 0) : 72 + r() * 18 }); }
+  return pts;
+})();
+function lbl(min){ const h = 13 + Math.floor(min / 60), m = Math.floor(min % 60); return `${h}h${String(m).padStart(2, '0')}`; }
+function drawP95(svg, W, H, opts = {}){
+  const L = 90, R = 20, T = 30, B = H - 50, x = m => L + (m - 50) / 30 * (W - L - R), y = v => B - v / 1100 * (B - T);
+  const line = P95.map((p, i) => `${i ? 'L' : 'M'}${x(p.min).toFixed(1)} ${y(p.v).toFixed(1)}`).join('');
+  const area = line + `L${x(80)} ${B}L${x(50)} ${B}Z`;
+  const peak = P95[27];
+  const ticks = W > 1000 ? [50, 55, 60, 65, 70, 75, 80] : [50, 60, 70, 80];
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
+  svg.innerHTML = `<defs><linearGradient id="ga${svg.id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#7cc5f7" stop-opacity=".35"/><stop offset="1" stop-color="#7cc5f7" stop-opacity="0"/></linearGradient></defs>
+  ${[0, 250, 500, 750, 1000].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#2a3654"/><text x="${L - 14}" y="${y(v) + 7}" text-anchor="end" class="ax">${v ? v + ' ms' : '0'}</text>`).join('')}
+  ${ticks.map((m, i) => `<text x="${x(m)}" y="${B + 36}" text-anchor="${i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'}" class="ax">${lbl(m)}</text>`).join('')}
+  <line x1="${x(62)}" x2="${x(62)}" y1="${T - 10}" y2="${B}" stroke="#f8a66e" stroke-width="3" stroke-dasharray="8 7"/>
+  <text x="${x(62) - 12}" y="${T + 14}" text-anchor="end" style="font-size:21px;font-weight:600;fill:#f8a66e">deploy 2.3.0 · 14h02</text>
+  <path d="${area}" fill="url(#ga${svg.id})"/>
+  <path d="${line}" fill="none" stroke="#7cc5f7" stroke-width="4" stroke-linejoin="round"/>
+  <text x="${x(54)}" y="${y(80) - 20}" style="font-size:22px;font-weight:600;fill:#7cc5f7">~80 ms</text>
+  <text x="${x(72)}" y="${y(910) - 26}" style="font-size:22px;font-weight:600;fill:#7cc5f7">~900 ms</text>
+  ${opts.peak ? `<g id="cPeak" role="button" tabindex="0" aria-label="Abrir os traces do pico"><rect x="${x(peak.min) - 60}" y="${T}" width="120" height="${B - T}" fill="transparent"/><circle cx="${x(peak.min)}" cy="${y(peak.v)}" r="22" fill="none" stroke="#f8a66e" stroke-width="4" class="pulse" style="transform-box:fill-box;transform-origin:center"/><circle cx="${x(peak.min)}" cy="${y(peak.v)}" r="10" fill="#f8a66e"/></g>` : ''}`;
+  return { x, y, peak };
+}
+drawP95($('#p95a'), 1600, 520);
+
+// 13b: Visa Net
+{
+  const V = [['SELECT TreasuryPeriod por entidade', 396, 1.51], ['UPDATE DepartmentBalance', 380, 0.41], ['SELECT Period por ano e mês', 293, 0.19], ['SELECT Department por id', 188, 0.13], ['INSERT MovementDepartment', 186, 1.72]];
+  $('#vbars').innerHTML = `<div class="vb" style="font-size:20px;color:var(--mute)"><span>Query repetida (NHibernate)</span><span></span><span class="n" style="font-weight:500;color:var(--mute)">Vezes</span><span class="s">Tempo</span></div>` +
+    V.map(([q, n, s]) => `<div class="vb"><span class="q">${q}</span><span><i style="width:${n / 396 * 100}%"></i></span><span class="n">${nInt(n)}×</span><span class="s">${fmt(s)} s</span></div>`).join('');
+}
+// 14: linha do tempo assíncrona (ilustrativa)
+{
+  // uma linha, larguras escolhidas para ler (fora de escala): span, espera, span, espera, span
+  const segs = [['sp', 390, 'api-7vote', 'POST /votacoes/{id}/encerrar', '80 ms · UPDATE + INSERT Outbox'], ['gap', 160, '≈ 70 ms<br>na Outbox'], ['sp', 360, 'MassTransit', 'Publish VotacaoEncerrada', '25 ms · SendMessage'], ['gap', 364, '≈ 700 ms na fila do SQS'], ['sp', 390, 'api-committees', 'VotacaoEncerradaConsumer', '200 ms · INSERT Ata']];
+  let x = 0;
+  $('#atl').innerHTML = segs.map(s => { const l = x, w = s[1]; x += w;
+    return s[0] === 'sp' ? `<p class="who" style="left:${l}px;top:40px">${s[2]}</p><div class="sp" style="left:${l}px;top:80px;width:${w - 8}px;height:110px"><b>${s[3]}</b><span>${s[4]}</span></div>` : `<div class="gap" style="left:${l}px;top:80px;width:${w - 8}px;height:110px">${s[2]}</div>`; }).join('') +
+    `<p class="small" style="position:absolute;left:0;top:220px;font-size:21px">Do encerramento à ATA: cerca de 1,1 s, e só 305 ms disso é trabalho. O resto é espera.</p>`;
+}
+
+/* ================= slide 13: trace real da Auditoria ================= */
+{
+  const TOTAL = 7.1;
+  const Q = [
+    { k: 'bpi', q: 'BalanceProofItem por BalanceProofId', sql: 'SELECT …\nFROM auditing.BalanceProofItem\nWHERE BalanceProofId = @p0', n: 1450, s: 0.88 },
+    { k: 'acc', q: 'Account por AccountId', sql: 'SELECT …\nFROM Account\nWHERE AccountId = @p0', n: 1395, s: 0.88 },
+    { k: 'bp', q: 'BasePerson por BasePersonId', sql: 'SELECT …\nFROM BasePerson\nWHERE BasePersonId = @p0', n: 373, s: 0.20 },
+    { k: 'bpr', q: 'BalanceProof por ProcessId', sql: 'SELECT …\nFROM auditing.BalanceProof\nWHERE ProcessId = @p0', n: 291, s: 0.31 },
+    { k: 'st', q: 'Status por ProcessId', sql: 'SELECT …\nFROM auditing.Status\nWHERE ProcessId = @p0', n: 291, s: 0.18 },
+    { k: 'oth', q: 'outras queries', sql: '', n: 565, s: 1.25, other: true }
+  ];
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const seq = [], left = Object.fromEntries(Q.map(q => [q.k, q.n]));
+  for (let p = 0; p < 291; p++) {
+    const share = k => { const r = left[k] / (291 - p); const c = Math.floor(r) + (rnd() < r % 1 ? 1 : 0); left[k] -= c; return c; };
+    seq.push('bpr', 'st');
+    const add = (k, c) => { for (let i = 0; i < c; i++) seq.push(k); };
+    add('bpi', share('bpi')); add('acc', share('acc')); add('bp', share('bp')); add('oth', share('oth'));
+  }
+  ['bpi', 'acc', 'bp', 'oth'].forEach(k => { while (left[k]-- > 0) seq.push(k); });
+  const avg = Object.fromEntries(Q.map(q => [q.k, q.s / q.n]));
+  const gapTotal = TOTAL - 3.7, gaps = seq.map(() => rnd() ** 2), gs = gaps.reduce((a, b) => a + b, 0);
+  const spans = []; let tt = 0.04;
+  seq.forEach((k, i) => { tt += gaps[i] / gs * (gapTotal - 0.08); const d = avg[k] * (0.6 + rnd() * 0.8); spans.push({ k, t: tt, d }); tt += d; });
+  const scaleT = TOTAL / tt; spans.forEach(s => { s.t *= scaleT; s.d *= scaleT; });
+
+  const root = $('#root'), stripe = $('#stripe'), panel = $('#panel'), bGroup = $('#bGroup'), bFix = $('#bFix');
+  let state = 'closed', hl = null;
+  $('#axis').innerHTML = [0, 1, 2, 3, 4, 5, 6, 7.1].map(v => `<span style="left:${v / TOTAL * 100}%">${v === 7.1 ? '7,1 s' : v + ' s'}</span>`).join('');
+  const SW = 1000;
+  stripe.setAttribute('viewBox', `0 0 ${SW} 64`);
+  stripe.innerHTML = Q.map(q => {
+    const d = spans.filter(s => s.k === q.k).map(s => { const x = s.t / TOTAL * SW, w = Math.max(0.32, s.d / TOTAL * SW); return `M${x.toFixed(2)} 6h${w.toFixed(2)}v52h-${w.toFixed(2)}z`; }).join('');
+    return `<path data-k="${q.k}" d="${d}" fill="${q.other ? '#5b5f8c' : '#a98cf5'}"/>`;
+  }).join('');
+  const paths = $$('#stripe path');
+  const max = Math.max(...Q.map(q => q.n));
+  $('#groups').innerHTML = `<div class="g hd"><span>Query repetida (NHibernate)</span><span></span><span class="n">Vezes</span><span class="s">Tempo</span></div>` +
+    Q.map(q => `<div class="g${q.other ? ' other' : ''}" data-k="${q.k}"><span class="q">${q.q}</span><span class="track"><span class="fill" data-w="${q.n / max * 100}"></span></span><span class="n">${nInt(q.n)}×</span><span class="s">${fmt(q.s)} s</span></div>`).join('');
+  $('#fixBlocks').innerHTML = [0.02, 0.1, 0.22, 0.34, 0.45, 0.55].map((x, i) => `<i style="left:${x / TOTAL * 100}%;width:${(0.05 + i * 0.01) / TOTAL * 100}%"></i>`).join('');
+  const P = {
+    closed: () => `<h4>Painel do span</h4><p class="big">Um trace de produção</p><dl class="kv"><dt>trace_id</dt><dd>6b0eb7d7…ad3a8cc979600e7f</dd><dt>serviço</dt><dd>sda.acms.web.main</dd><dt>tela</dt><dd>Auditoria do ACMS</dd></dl><p class="hint">Clique na <b>barra</b> para abrir os filhos do span.</p>`,
+    root: () => `<h4>Span selecionado</h4><p class="big">GET /api/auditing/auditingprocess</p><dl class="kv"><dt>service</dt><dd>sda.acms.web.main</dd><dt>resource</dt><dd>GET /api/auditing/auditingprocess</dd><dt>duração</dt><dd>7,1 s</dd><dt>filhos</dt><dd>4.365 spans de SQL</dd><dt>no banco</dt><dd>3,7 s (52%)</dd></dl><p class="hint">Passe o mouse na <b>faixa</b>: cada risco é uma query.</p>`,
+    span: q => `<h4>Span de SQL</h4><p class="big">${q.q}</p><dl class="kv"><dt>service</dt><dd>sda.acms.web.main</dd><dt>duração</dt><dd>~${fmt(q.s / q.n * 1000, 1)} ms</dd><dt>neste trace</dt><dd>${nInt(q.n)}× · ${fmt(q.s)} s</dd></dl>${q.sql ? `<pre class="sql">${q.sql}</pre>` : ''}<p class="hint">Mesma query, outro <b>Id</b>, centenas de vezes: é o N+1.</p>`,
+    group: () => `<h4>Agrupado por query</h4><p class="big">5 queries fazem 87% das chamadas</p><dl class="kv"><dt>lista</dt><dd>291 processos</dd><dt>para cada um</dt><dd>BalanceProof, Status, ~5 itens, ~5 contas e ~1 pessoa, um por um</dd><dt>no banco</dt><dd>3,7 s de 7,1 s</dd></dl><p class="hint">O <b>N+1</b>: 1 query para a lista e N para os filhos.</p>`,
+    fix: () => `<h4>Com carga em lote <span class="tag">Ilustrativo</span></h4><p class="big">Uma query por tipo de filho</p><dl class="kv"><dt>queries</dt><dd>4.365 → 6</dd><dt>como</dt><dd>Fetch ou batch-size no mapeamento do NHibernate</dd><dt>duração</dt><dd>~1 s (estimativa)</dd></dl><p class="hint">Só este cenário é ilustrativo. O resto do slide é dado real.</p>`
+  };
+  function hiPaths(k){ paths.forEach(p => { const on = !k || p.dataset.k === k; p.style.opacity = on ? 1 : 0.12; p.style.fill = k && on ? '#f8a66e' : ''; }); }
+  function render(){
+    const open = state !== 'closed', q = hl && Q.find(x => x.k === hl);
+    root.classList.toggle('pulse', !open);
+    $('#stripeWrap').classList.toggle('open', state === 'root');
+    $('#groups').classList.toggle('open', state === 'group');
+    $('#fixed').classList.toggle('open', state === 'fix');
+    $$('#groups .fill').forEach(f => f.style.width = state === 'group' ? f.dataset.w + '%' : '0');
+    root.style.width = state === 'fix' ? `max(${1 / TOTAL * 100}%, 520px)` : '100%';
+    $('#rootD').textContent = state === 'fix' ? '~1 s' : '7,1 s';
+    bGroup.disabled = bFix.disabled = !open;
+    bGroup.setAttribute('aria-pressed', state === 'group'); bFix.setAttribute('aria-pressed', state === 'fix');
+    hiPaths(state === 'root' ? hl : null);
+    panel.innerHTML = q && (state === 'root' || (state === 'group' && !q.other)) ? P.span(q) : P[state]();
+  }
+  function set(s, h, local = true){ state = s; hl = h || null; render(); if (local) userAct(); }
+  root.onclick = () => set(state === 'closed' ? 'root' : state === 'root' ? 'closed' : 'root');
+  root.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); root.onclick(); } };
+  bGroup.onclick = () => set(state === 'group' ? 'root' : 'group');
+  bFix.onclick = () => set(state === 'fix' ? 'root' : 'fix');
+  function pick(e){
+    const r = stripe.getBoundingClientRect(), t = (e.clientX - r.left) / r.width * TOTAL;
+    let best = null, bd = 1e9; for (const s of spans) { const d = Math.abs(s.t + s.d / 2 - t); if (d < bd) { bd = d; best = s; } }
+    return best ? best.k : null;
+  }
+  let lastHl = 0;
+  stripe.addEventListener('pointermove', e => { const k = pick(e); if (k && k !== hl) set('root', k); });
+  stripe.addEventListener('click', e => { const k = pick(e); if (k) set('root', k); });
+  stripe.addEventListener('pointerleave', () => { if (hl && state === 'root') set('root', null); });
+  $$('#groups .g[data-k]').forEach(g => g.addEventListener('pointerenter', () => { if (state === 'group') set('group', g.dataset.k); }));
+  $('#groups').addEventListener('pointerleave', () => { if (state === 'group' && hl) set('group', null); });
+  render();
+  MOD['s-auditoria'] = { get: () => ({ state, hl }), set: v => { if (v && (v.state !== state || (v.hl || null) !== hl)) set(v.state || 'closed', v.hl, false); } };
+}
+
+/* ================= slide 20: correlação ================= */
+{
+  const boxes = { chart: $('#cChart'), traces: $('#cTraces'), flame: $('#cFlame'), logs: $('#cLogs') };
+  let step20 = 0;
+  const TR = [['14:02:11', 1.4], ['14:02:38', 1.21], ['14:02:24', 1.12], ['14:02:51', 0.98], ['14:02:17', 0.95], ['14:02:45', 0.93], ['14:02:33', 0.91]];
+  $('#tlist').innerHTML = TR.map(([t, d], i) => `<button type="button" class="trow${i === 0 ? ' first' : ''}" data-i="${i}"><span class="tm">${t}</span><span><span style="display:block;font-size:19px;margin-bottom:6px">POST /votacoes/{id}/encerrar</span><span class="bb" style="width:${d / 1.4 * 100}%"></span></span><span class="du">${fmt(d)} s</span></button>`).join('');
+  // flame do trace de 1,4 s (ilustrativo)
+  const SP = [[0, 1400, 0, 'api-7vote · POST /votacoes/{id}/encerrar · 1,4 s', ''], [30, 1370, 1, 'VotacaoService.Encerrar', ''], [50, 62, 2, 'SELECT', ''], [90, 300, 2, 'UPDATE · erro', 'err'], [330, 560, 2, 'UPDATE · erro', 'err'], [640, 1260, 2, 'npgsql · UPDATE Votacao · 620 ms', 'hot'], [1280, 1300, 2, 'INSERT Outbox', '']];
+  const FW = 890;
+  $('#fl20').innerHTML = `<div style="position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;font:18px var(--mono);color:var(--mute)"><span>0</span><span>0,5 s</span><span>1 s</span><span>1,4 s</span></div>` +
+    SP.map(([a, b, row, t, c]) => `<div class="s ${c}" style="left:${a / 1400 * FW}px;width:${Math.max(6, (b - a) / 1400 * FW)}px;top:${36 + row * 62}px" title="${t}">${(b - a) / 1400 * FW > 120 ? t : ''}</div>`).join('') +
+    `<p class="small" style="position:absolute;top:240px;left:0;font-size:19px">tentativas 1 e 2 em vermelho · 3ª tentativa em laranja</p>`;
+  const LG = [['14:02:11.204', 'WARN', 'var(--l)', 'Conflito ao encerrar Votacao 4812, tentativa 1 de 3', 'DbUpdateConcurrencyException'], ['14:02:11.452', 'WARN', 'var(--l)', 'Conflito ao encerrar Votacao 4812, tentativa 2 de 3', 'DbUpdateConcurrencyException'], ['14:02:11.488', 'INFO', 'var(--m)', 'Votos chegando durante o encerramento: 37 na fila da Votacao 4812', ''], ['14:02:12.113', 'INFO', 'var(--ok)', 'Votacao 4812 encerrada na tentativa 3', ''], ['14:02:12.131', 'INFO', 'var(--ok)', 'Outbox: VotacaoEncerrada sai só depois do commit', '']];
+  $('#logs').innerHTML = LG.map(([t, lv, c, m, ex]) => `<div class="lg" style="--c:${c}"><span class="t">${t}</span><span class="lv">${lv}</span><span class="msg">${m}${ex ? `<br><em>${ex}</em>` : ''}</span></div>`).join('');
+  let chartInfo = null;
+  function layout(){
+    const W = 1664, G = 32, A = (W - G) * 0.46, Bw = W - G - A;
+    const place = (el, left, width, show) => { el.style.left = left + 'px'; el.style.width = width + 'px'; el.style.opacity = show ? 1 : 0; el.style.pointerEvents = show ? 'auto' : 'none'; el.setAttribute('aria-hidden', !show); if (show) el.removeAttribute('inert'); else el.setAttribute('inert', ''); };
+    if (step20 === 0) { place(boxes.chart, 0, W, 1); place(boxes.traces, W + 40, Bw, 0); place(boxes.flame, 0, A, 0); place(boxes.logs, W + 40, Bw, 0); }
+    if (step20 === 1) { place(boxes.chart, 0, A, 1); place(boxes.traces, A + G, Bw, 1); place(boxes.flame, 0, A, 0); place(boxes.logs, W + 40, Bw, 0); }
+    if (step20 >= 2) { place(boxes.chart, 0, Bw - 80, 0); place(boxes.flame, 0, Bw + 80 > 1000 ? 1000 : Bw + 80, 1); place(boxes.traces, 1032, W - 1032, step20 === 2); place(boxes.logs, 1032, W - 1032, step20 === 3); }
+    const cw = step20 === 0 ? 1600 : A - 62;
+    chartInfo = drawP95($('#p95b'), cw, 500, { peak: step20 === 0 });
+    const pk = $('#cPeak');
+    if (pk) { pk.onclick = () => set20(1); pk.onkeydown = e => { if (e.key === 'Enter') set20(1); }; }
+    $('#cHint').textContent = step20 === 0 ? 'clique no pico' : '';
+    const lit = [true, step20 >= 2, step20 >= 3];
+    $$('#steps span').forEach((s, i) => s.classList.toggle('on', lit[i]));
+    $('#quote').classList.toggle('on', step20 === 3);
+    $('#bLogs').disabled = step20 !== 2;
+  }
+  function set20(s, local = true){ step20 = s; layout(); if (local) userAct(); }
+  $('#tlist').addEventListener('click', e => { if (e.target.closest('.trow')) set20(2); });
+  $('#bLogs').onclick = () => set20(3);
+  $('#bRestart').onclick = () => set20(0);
+  layout();
+  MOD['s-correlacao'] = { get: () => ({ step: step20 }), set: v => { if (v && v.step !== step20) set20(v.step || 0, false); } };
+}
+
+/* ================= capacidades: db, user, room ================= */
+const S = { db: null, user: null, room: null, owner: false, uid: null, live: null, online: false, followDefaulted: false, notes: null };
+const use = n => (window.claude && typeof window.claude.use === 'function') ? Promise.resolve(window.claude.use(n)).catch(() => null) : Promise.resolve(null);
+let mode = 'livre';
+
+function setMode(m, quiet){
+  if (m === 'apresentador' && !S.owner) return;
+  if (m === 'acompanhar' && !(S.live && S.live.presenting)) { if (!quiet) toast('O apresentador ainda não está ao vivo. Você navega sozinho por enquanto.'); m = 'livre'; }
+  const was = mode; mode = m;
+  $$('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
+  notesEl.hidden = m !== 'apresentador';
+  renderNotes(); fit(); updateLive();
+  if (m === 'acompanhar') applyLive();
+  if (S.owner && (m === 'apresentador') !== (was === 'apresentador')) pushLive(true);
+  if (S.room) S.room.presence({ mode: m }).catch(() => {});
+}
+$$('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+$('#backBtn').onclick = () => setMode('acompanhar');
+
+// qualquer ação local do usuário
+function userAct(){
+  if (applying) return;
+  if (mode === 'acompanhar') { setMode('livre', true); toast('Você saiu do apresentador. Use “Voltar para o apresentador” para seguir de novo.'); }
+  if (mode === 'apresentador') pushLive();
+}
+
+// apresentador: grava o estado (uma escrita por vez, sempre o mais novo)
+let inFlight = false, pending = null;
+function snapshot(presenting){ const mods = {}; for (const k in MOD) mods[k] = MOD[k].get(); return { slide: cur, mods, presenting, at: Date.now() }; }
+function pushLive(){
+  if (!S.owner || !S.db) return;
+  pending = snapshot(mode === 'apresentador');
+  if (inFlight) return;
+  (async () => {
+    while (pending) {
+      const body = pending; pending = null; inFlight = true;
+      try { await S.db.doc('live/state').set(body); S.online = true; }
+      catch (e) { S.online = false; }
+      inFlight = false; updateLive();
+    }
+  })();
+}
+
+function applyLive(){
+  const L = S.live; if (mode !== 'acompanhar' || !L || !L.presenting) return;
+  applying = true;
+  try {
+    if (typeof L.slide === 'number' && L.slide !== cur) go(L.slide, { remote: true });
+    const mods = L.mods || {}; for (const k in mods) if (MOD[k]) MOD[k].set(mods[k]);
+  } finally { applying = false; }
+}
+
+function updateLive(){
+  const el = $('#live'), t = $('#liveTxt'), L = S.live;
+  el.classList.remove('on', 'off');
+  let txt = 'Sem sincronização';
+  if (!S.db) txt = 'Sem sincronização';
+  else if (mode === 'apresentador') { el.classList.add(S.online ? 'on' : 'off'); txt = S.online ? `Ao vivo · ${followers} acompanhando` : 'Sem conexão · seguindo local'; }
+  else if (L && L.presenting) { el.classList.add('on'); txt = mode === 'acompanhar' ? 'Acompanhando o apresentador' : `Apresentador no slide ${slides[L.slide] ? slides[L.slide].dataset.n : '?'}`; }
+  else txt = 'Apresentador offline';
+  t.textContent = txt;
+  $('#backBtn').hidden = !(mode === 'livre' && L && L.presenting && !S.owner);
+}
+let followers = 0;
+
+// notas do apresentador (só para quem pode ler notes/: o dono)
+function renderNotes(){
+  if (notesEl.hidden) return;
+  const n = S.notes && S.notes[cur];
+  $('#notesText').textContent = n || (S.notes ? 'Sem notas para este slide.' : 'Carregando as notas…');
+  $('#notesSrc').textContent = `slide ${slides[cur].dataset.n}`;
+}
+try { const c = JSON.parse(localStorage.getItem('obs-notes') || 'null'); if (Array.isArray(c)) S.notes = c; } catch (e) {}
+
+(async () => {
+  const [user, db, room] = await Promise.all([use('user'), use('db'), use('room')]);
+  S.user = user; S.db = db; S.room = room;
+  try { S.owner = user ? !!(await user.isOwner()) : false; } catch (e) {}
+  try { S.uid = user ? await user.id() : null; } catch (e) {}
+  if (S.owner) { $('[data-mode=apresentador]').hidden = false; $('#pReset').hidden = false; }
+  if (db) {
+    S.online = true;
+    db.doc('live/state').onSnapshot(snap => {
+      S.live = snap.exists ? snap.data() : null;
+      if (!S.owner && !S.followDefaulted && S.live && S.live.presenting && mode === 'livre') { S.followDefaulted = true; setMode('acompanhar', true); }
+      if (S.live && !S.live.presenting && mode === 'acompanhar') setMode('livre', true);
+      applyLive(); updateLive();
+    }, () => { S.online = false; updateLive(); });
+    if (S.owner) db.doc('notes/all').onSnapshot(snap => {
+      const d = snap.exists ? snap.data() : null;
+      if (d && Array.isArray(d.list)) { S.notes = d.list.map(x => typeof x === 'string' ? x : ''); try { localStorage.setItem('obs-notes', JSON.stringify(S.notes)); } catch (e) {} renderNotes(); }
+    }, () => {});
+    poll.connect(db);
+  }
+  if (room) {
+    room.presence({ mode }).catch(() => {});
+    const count = ps => { followers = (ps || []).filter(p => !p.isMe && p.presence && p.presence.mode === 'acompanhar').length; updateLive(); };
+    try { room.onPeers(ps => count(Array.isArray(ps) ? ps : room.peers())); } catch (e) {}
+  }
+  if (S.owner) setMode('apresentador', true);
+  updateLive();
+})();
+window.addEventListener('online', () => { if (mode === 'apresentador') pushLive(); });
+
+/* ================= slide 17: enquete ================= */
+const poll = (() => {
+  const OPTS = [['m', 'Métricas', 'dashboards, alertas', 'var(--m)'], ['t', 'Traces', 'APM', 'var(--t)'], ['l', 'Logs', '', 'var(--l)'], ['n', 'Ainda nenhum', '', '#9aa6bf']];
+  let mine = [], votes = [], round = 0, db = null, canVote = true, writing = false;
+  $('#opts').innerHTML = OPTS.map(([k, n, d, c]) => `<button type="button" class="opt" data-k="${k}" aria-pressed="false" style="--c:${c}"><i></i>${n}${d ? ` <span>${d}</span>` : ''}</button>`).join('');
+  $('#res').innerHTML = OPTS.map(([k, n, d, c]) => `<div class="rr" data-k="${k}" style="--c:${c}"><p>${n}</p><div class="tr"><div class="fl"></div></div><b>0</b></div>`).join('');
+  function render(){
+    $$('#opts .opt').forEach(b => b.setAttribute('aria-pressed', mine.includes(b.dataset.k)));
+    const vs = votes.filter(v => (v.round || 0) === round);
+    const total = vs.length, cnt = k => vs.filter(v => Array.isArray(v.opts) && v.opts.includes(k)).length;
+    $('#ptotal').textContent = total; $('#ptotalW').textContent = total === 1 ? 'resposta' : 'respostas';
+    $$('#res .rr').forEach(r => { const c = cnt(r.dataset.k); r.querySelector('b').textContent = c; r.querySelector('.fl').style.width = total ? (c / total * 100) + '%' : '0'; });
+  }
+  async function save(){
+    if (!db || !S.uid) { votes = [{ round, opts: mine.slice() }]; render(); return; }
+    writing = true;
+    try { await db.doc('votes/' + S.uid).set({ round, opts: mine.slice(), at: Date.now() }); $('#pmsg').textContent = mine.length ? 'Voto registrado. Pode mudar até o fim da enquete.' : 'Pode marcar mais de uma.'; }
+    catch (e) { canVote = false; $('#pmsg').textContent = 'Seu acesso a esta página é só de leitura, então o voto não foi contado.'; mine = []; render(); }
+    writing = false;
+  }
+  $('#opts').addEventListener('click', e => {
+    const b = e.target.closest('.opt'); if (!b) return;
+    if (!canVote) { toast('Seu acesso é só de leitura: peça acesso de colaborador para votar.'); return; }
+    const k = b.dataset.k;
+    if (k === 'n') mine = mine.includes('n') ? [] : ['n'];
+    else { mine = mine.filter(x => x !== 'n'); mine = mine.includes(k) ? mine.filter(x => x !== k) : mine.concat(k); }
+    render(); save();
+  });
+  $('#pReset').onclick = async () => {
+    if (!db) { votes = []; mine = []; render(); return; }
+    try { await db.doc('live/poll').set({ round: round + 1, at: Date.now() }); toast('Votos zerados.'); } catch (e) { toast('Não deu para zerar agora (sem conexão?).'); }
+  };
+  render();
+  return { connect(d){
+    db = d;
+    db.doc('live/poll').onSnapshot(s => { const v = s.exists ? s.data() : null; const r = v && typeof v.round === 'number' ? v.round : 0; if (r !== round) { round = r; mine = []; } render(); }, () => {});
+    db.collection('votes').onSnapshot(s => {
+      votes = s.docs.map(d => d.data() || {});
+      const me = S.uid && s.docs.find(d => d.id === S.uid);
+      if (me && !writing) { const v = me.data() || {}; if ((v.round || 0) === round && Array.isArray(v.opts)) mine = v.opts.filter(x => typeof x === 'string'); }
+      render();
+    }, () => { $('#pmsg').textContent = 'Sem conexão: os resultados voltam quando a internet voltar.'; });
+  } };
+})();
+
+/* ================= início ================= */
+const m0 = location.hash.match(/^#slide-(\d+)$/);
+go(m0 ? +m0[1] - 1 : 0, { remote: true });
+fit();
+}
