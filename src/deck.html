@@ -121,8 +121,14 @@ button.pill:hover,button.pill:focus-visible{background:color-mix(in srgb,current
 .slide.on#s-creditos .crawl-in{animation:crawl 65s linear .8s both}
 @keyframes crawl{from{transform:rotateX(30deg) translateY(0)}to{transform:rotateX(30deg) translateY(-4600px)}}
 @media(prefers-reduced-motion:reduce){.slide.on#s-creditos .crawl-in{animation:none!important;transform:rotateX(30deg) translateY(-1500px)}}
-.slide.on#s-intro3 .crawl-in{animation:crawl3 26.5s linear 13s both}
-@keyframes crawl3{from{transform:rotateX(30deg) translateY(0)}to{transform:rotateX(30deg) translateY(-2780px)}}
+.slide.on#s-intro3 .crawl-in{animation:crawl3 27.4s linear 13s both}
+@keyframes crawl3{from{transform:rotateX(30deg) translateY(0)}to{transform:rotateX(30deg) translateY(-2874px)}}
+#s-intro3 .crawl-in .ep1{text-align:center;letter-spacing:.14em;white-space:nowrap;margin-bottom:0}
+#s-intro3 .crawl-in .vazio{margin:0}
+#s-intro3 .crawl-in .riscado .mao{font-size:52px;bottom:70%}
+.slide.on#s-intro3 .riscado svg path{animation-delay:15s}
+.slide.on#s-intro3 .riscado svg path+path{animation-delay:15.25s}
+.slide.on#s-intro3 .mao i{animation-delay:calc(15.6s + var(--i)*.17s)}
 #s-intro3 .crawl-in .tag{font-size:30px;letter-spacing:.08em;background:#e6dc50;color:#0b1020;margin-bottom:40px}
 @media(prefers-reduced-motion:reduce){.slide.on#s-intro3 .crawl-in{animation:none!important;transform:rotateX(30deg) translateY(-900px)}}
 /* abertura do caso: texto azul, logo que encolhe, estrelas escondidas no início */
@@ -407,11 +413,13 @@ body.fs #notes{bottom:0}
   <div class="blue" aria-hidden="true">(not) a long time ago, in an API (not) far, far away...</div>
   <div class="crawl">
     <div class="crawl-in">
-      <p class="ep" style="text-align:center">Encontro Vertical Igrejas 2026</p>
+      <p class="ep ep1">Encontro Vertical <span class="riscado">Igrejas<svg viewBox="0 0 120 16" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M2 9 C20 4, 38 12, 60 7 S100 4, 118 8" /><path pathLength="1" d="M6 12 C30 8, 70 14, 114 6" /></svg><b class="mao" aria-hidden="true"><i style="--i:0">A</i><i style="--i:1">C</i><i style="--i:2">M</i><i style="--i:3">S</i></b></span> 2026</p>
+      <p class="vazio" aria-hidden="true">&nbsp;</p>
       <h3>Os três pilares<br>da observabilidade</h3>
+      <p class="vazio" aria-hidden="true">&nbsp;</p>
       <p style="text-align:center;margin-bottom:0"><span class="tag il">Cenário ilustrativo</span></p>
-      <p class="ep" style="text-align:center">O caso de hoje</p>
       <h3>Tudo verde,<br>e o usuário esperando</h3>
+      <p class="vazio" aria-hidden="true">&nbsp;</p>
       <p>Eram 14h02. O deploy da versão 2.3.0 do 7vote tinha acabado de passar, sem nenhum erro.</p>
       <p>Os painéis continuaram verdes. CPU, memória e health check, tudo normal. Nenhum alerta.</p>
       <p>Três minutos depois, uma mensagem chegou no suporte: a igreja tinha sido atualizada no EntityAdministration, mas o 7vote continuava mostrando os dados antigos.</p>
