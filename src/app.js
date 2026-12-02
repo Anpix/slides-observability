@@ -149,6 +149,11 @@ function go(i, opts = {}){
   if ((changed || opts.boot) && timerHook) timerHook.onSlide(opts.boot);
   if (changed && !opts.remote) userAct();
 }
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-go]'); if (!b) return;
+  const i = [...slides].findIndex(s => s.id === b.dataset.go);
+  if (i >= 0) { go(i); b.blur(); }
+});
 /* ================= abertura do caso: estrelas escondidas no início e música (só no apresentador) ================= */
 const intro = (() => {
   let au = null, starsT = null, playT = null, fadeT = null, muted = false, pub = false;
