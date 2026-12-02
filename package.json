@@ -4,7 +4,9 @@
   "description": "Apresentação sobre os pilares da observabilidade (métricas, traces e logs).",
   "scripts": {
     "build": "node build.mjs",
-    "deploy": "npm run build && firebase deploy --only hosting"
+    "deploy": "npm run build && firebase deploy --only hosting,firestore",
+    "deploy:hosting": "npm run build && firebase deploy --only hosting",
+    "deploy:rules": "firebase deploy --only firestore"
   },
   "engines": {
     "node": ">=18"

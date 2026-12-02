@@ -520,12 +520,12 @@ let followers = 0;
 /* ================= timer do apresentador =================
    Só o horário de início fica salvo (live/state.startedAt, e localStorage para offline).
    O tempo é sempre "relógio desta máquina − startedAt"; nada conta no servidor.
-   Tempos previstos por slide vêm do roteiro (29,5 min; o slide 17 é reserva e fica fora da conta). */
+   Tempos previstos por slide vêm do roteiro (29,5 min; o slide 18 é reserva e fica fora da conta). */
 const timer = (() => {
-  const PLAN = { '1': 30, '2': 30, '3': 40, '4': 90, '5': 60, '6': 60, '7': 90, '8': 60, '9': 15, '10': 90, '11': 90, '12': 90, '13': 30, '14': 15, '15': 90, '16': 150, '17': 0, '18': 90, '19': 90, '20': 60, '21': 90, '22': 15, '23': 90, '24': 60, '25': 180, '26': 60, '27': 60, '28': 30 };
-  const RESERVE = { '17': 60 };
+  const PLAN = { '1': 30, '2': 30, '3': 40, '4': 90, '5': 45, '6': 60, '7': 60, '8': 90, '9': 60, '10': 15, '11': 90, '12': 90, '13': 90, '14': 30, '15': 15, '16': 90, '17': 150, '18': 0, '19': 90, '20': 90, '21': 60, '22': 15, '23': 90, '24': 60, '25': 90, '26': 180, '27': 60, '28': 60, '29': 30 };
+  const RESERVE = { '18': 60 };
   const ns = slides.map(s => s.dataset.n);
-  const PIL = {}; [9, 10, 11, 12, 13].forEach(n => PIL[n] = 'pm'); [14, 15, 16, 17, 18, 19, 20].forEach(n => PIL[n] = 'pt'); [22, 23, 24].forEach(n => PIL[n] = 'pl');
+  const PIL = {}; [10, 11, 12, 13, 14].forEach(n => PIL[n] = 'pm'); [15, 16, 17, 18, 19, 20, 21].forEach(n => PIL[n] = 'pt'); [22, 23, 24].forEach(n => PIL[n] = 'pl');
   const budget = ns.map(n => PLAN[n] || 0);
   const start = []; let acc = 0; budget.forEach((b, i) => { start[i] = acc; acc += b; });
   const TOTAL = acc;
@@ -613,7 +613,7 @@ try { const c = JSON.parse(localStorage.getItem('obs-notes') || 'null'); if (Arr
   S.user = user; S.db = db; S.room = room;
   try { S.owner = user ? !!(await user.isOwner()) : false; } catch (e) {}
   try { S.uid = user ? await user.id() : null; } catch (e) {}
-  if (S.owner) { $('[data-mode=apresentador]').hidden = false; $('#pReset').hidden = false; }
+  if (S.owner) { $('[data-mode=apresentador]').hidden = false; $('#pReset').hidden = false; $('#pReset2').hidden = false; }
   if (db) {
     S.online = true;
     db.doc('live/state').onSnapshot(snap => {
@@ -645,48 +645,76 @@ try { const c = JSON.parse(localStorage.getItem('obs-notes') || 'null'); if (Arr
 })();
 window.addEventListener('online', () => { if (mode === 'apresentador') pushLive(); });
 
-/* ================= slide 17: enquete ================= */
+/* ================= enquetes ================= */
+/* Duas enquetes no mesmo banco. A 1 (pilares) fica nos campos de sempre de votes/{uid} e de live/poll;
+   a 2 (o caso) usa o campo p2 de votes/{uid} e round2 de live/poll. Só vale quem de fato votou naquela enquete. */
 const poll = (() => {
-  const OPTS = [['m', 'Métricas', 'dashboards, alertas', 'var(--m)'], ['t', 'Traces', 'APM', 'var(--t)'], ['l', 'Logs', '', 'var(--l)'], ['n', 'Ainda nenhum', '', '#9aa6bf']];
-  let mine = [], votes = [], round = 0, db = null, canVote = true, writing = false;
-  $('#opts').innerHTML = OPTS.map(([k, n, d, c]) => `<button type="button" class="opt" data-k="${k}" aria-pressed="false" style="--c:${c}"><i></i>${n}${d ? ` <span>${d}</span>` : ''}</button>`).join('');
-  $('#res').innerHTML = OPTS.map(([k, n, d, c]) => `<div class="rr" data-k="${k}" style="--c:${c}"><p>${n}</p><div class="tr"><div class="fl"></div></div><b>0</b></div>`).join('');
-  function render(){
-    $$('#opts .opt').forEach(b => b.setAttribute('aria-pressed', mine.includes(b.dataset.k)));
-    const vs = votes.filter(v => (v.round || 0) === round);
-    const total = vs.length, cnt = k => vs.filter(v => Array.isArray(v.opts) && v.opts.includes(k)).length;
-    $('#ptotal').textContent = total; $('#ptotalW').textContent = total === 1 ? 'resposta' : 'respostas';
-    $$('#res .rr').forEach(r => { const c = cnt(r.dataset.k); r.querySelector('b').textContent = c; r.querySelector('.fl').style.width = total ? (c / total * 100) + '%' : '0'; });
-  }
-  async function save(){
-    if (!db || !S.uid) { votes = [{ round, opts: mine.slice() }]; render(); return; }
-    writing = true;
-    try { await db.doc('votes/' + S.uid).set({ round, opts: mine.slice(), at: Date.now() }); $('#pmsg').textContent = mine.length ? 'Voto registrado. Pode mudar até o fim da enquete.' : 'Pode marcar mais de uma.'; }
-    catch (e) { canVote = false; $('#pmsg').textContent = 'Seu acesso a esta página é só de leitura, então o voto não foi contado.'; mine = []; render(); }
-    writing = false;
-  }
-  $('#opts').addEventListener('click', e => {
-    const b = e.target.closest('.opt'); if (!b) return;
-    if (!canVote) { toast('Seu acesso é só de leitura: peça acesso de colaborador para votar.'); return; }
-    const k = b.dataset.k;
-    if (k === 'n') mine = mine.includes('n') ? [] : ['n'];
-    else { mine = mine.filter(x => x !== 'n'); mine = mine.includes(k) ? mine.filter(x => x !== k) : mine.concat(k); }
-    render(); save();
+  const DEFS = [
+    { k: 'a', pre: '', excl: 'n', opts: [['m', 'Métricas', 'dashboards, alertas', 'var(--m)'], ['t', 'Traces', 'APM', 'var(--t)'], ['l', 'Logs', '', 'var(--l)'], ['n', 'Ainda nenhum', '', '#9aa6bf']] },
+    { k: 'b', pre: '2', excl: 'n', opts: [['i', 'A culpa é da infra', '', 'var(--m)'], ['a', 'Foi a IA quem fez', '', 'var(--t)'], ['c', 'Já tava assim quando cheguei', '', 'var(--l)'], ['n', 'Nenhuma das respostas anteriores', '', '#9aa6bf']] }
+  ];
+  let db = null, canVote = true, writing = 0, docs = [];
+  const rounds = { a: 0, b: 0 }, my = { a: null, b: null }; // my[k] = opções marcadas (null = ainda não votei)
+  const field = (d, k) => k === 'a' ? (Array.isArray(d.opts) ? { round: d.round || 0, opts: d.opts } : null) : (d.p2 && Array.isArray(d.p2.opts) ? { round: d.p2.round || 0, opts: d.p2.opts } : null);
+  const ps = DEFS.map(def => {
+    const q = id => $('#' + id + def.pre);
+    q('opts').innerHTML = def.opts.map(([k, n, d, c]) => `<button type="button" class="opt" data-k="${k}" aria-pressed="false" style="--c:${c}"><i></i>${n}${d ? ` <span>${d}</span>` : ''}</button>`).join('');
+    q('res').innerHTML = def.opts.map(([k, n, d, c]) => `<div class="rr" data-k="${k}" style="--c:${c}"><p>${n}</p><div class="tr"><div class="fl"></div></div><b>0</b></div>`).join('');
+    return { def, q, render(){
+      const mine = my[def.k] || [];
+      $$('#opts' + def.pre + ' .opt').forEach(b => b.setAttribute('aria-pressed', mine.includes(b.dataset.k)));
+      const vs = docs.map(d => field(d, def.k)).filter(v => v && v.round === rounds[def.k]);
+      const total = vs.length, cnt = k => vs.filter(v => v.opts.includes(k)).length;
+      q('ptotal').textContent = total; q('ptotalW').textContent = total === 1 ? 'resposta' : 'respostas';
+      $$('#res' + def.pre + ' .rr').forEach(r => { const c = cnt(r.dataset.k); r.querySelector('b').textContent = c; r.querySelector('.fl').style.width = total ? (c / total * 100) + '%' : '0'; });
+    } };
   });
-  $('#pReset').onclick = async () => {
-    if (!db) { votes = []; mine = []; render(); return; }
-    try { await db.doc('live/poll').set({ round: round + 1, at: Date.now() }); toast('Votos zerados.'); } catch (e) { toast('Não deu para zerar agora (sem conexão?).'); }
+  const renderAll = () => ps.forEach(p => p.render());
+  const mkDoc = () => {
+    const d = { at: Date.now() };
+    if (my.a) { d.round = rounds.a; d.opts = my.a.slice(); }
+    if (my.b) d.p2 = { round: rounds.b, opts: my.b.slice() };
+    return d;
   };
-  render();
+  async function save(p){
+    const k = p.def.k;
+    if (!db || !S.uid) { docs = docs.filter(d => !d.__local); docs.push(Object.assign(mkDoc(), { __local: 1 })); renderAll(); return; }
+    writing++;
+    try { await db.doc('votes/' + S.uid).set(mkDoc()); p.q('pmsg').textContent = my[k].length ? 'Voto registrado. Pode mudar até o fim da enquete.' : 'Pode marcar mais de uma.'; }
+    catch (e) { canVote = false; p.q('pmsg').textContent = 'Seu acesso a esta página é só de leitura, então o voto não foi contado.'; my[k] = null; renderAll(); }
+    writing--;
+  }
+  ps.forEach(p => {
+    const k = p.def.k, ex = p.def.excl;
+    p.q('opts').addEventListener('click', e => {
+      const b = e.target.closest('.opt'); if (!b) return;
+      if (!canVote) { toast('Seu acesso é só de leitura: peça acesso de colaborador para votar.'); return; }
+      const o = b.dataset.k; let mine = my[k] || [];
+      if (o === ex) mine = mine.includes(ex) ? [] : [ex];
+      else { mine = mine.filter(x => x !== ex); mine = mine.includes(o) ? mine.filter(x => x !== o) : mine.concat(o); }
+      my[k] = mine; renderAll(); save(p);
+    });
+    p.q('pReset').onclick = async () => {
+      if (!db) { docs = []; my[k] = null; renderAll(); return; }
+      const r = { a: rounds.a, b: rounds.b }; r[k]++;
+      try { await db.doc('live/poll').set({ round: r.a, round2: r.b, at: Date.now() }); toast('Votos zerados.'); } catch (e) { toast('Não deu para zerar agora (sem conexão?).'); }
+    };
+  });
+  renderAll();
   return { connect(d){
     db = d;
-    db.doc('live/poll').onSnapshot(s => { const v = s.exists ? s.data() : null; const r = v && typeof v.round === 'number' ? v.round : 0; if (r !== round) { round = r; mine = []; } render(); }, () => {});
+    db.doc('live/poll').onSnapshot(s => {
+      const v = s.exists ? s.data() : null;
+      const r = { a: v && typeof v.round === 'number' ? v.round : 0, b: v && typeof v.round2 === 'number' ? v.round2 : 0 };
+      ['a', 'b'].forEach(k => { if (r[k] !== rounds[k]) { rounds[k] = r[k]; my[k] = null; } });
+      renderAll();
+    }, () => {});
     db.collection('votes').onSnapshot(s => {
-      votes = s.docs.map(d => d.data() || {});
+      docs = s.docs.map(d => d.data() || {});
       const me = S.uid && s.docs.find(d => d.id === S.uid);
-      if (me && !writing) { const v = me.data() || {}; if ((v.round || 0) === round && Array.isArray(v.opts)) mine = v.opts.filter(x => typeof x === 'string'); }
-      render();
-    }, () => { $('#pmsg').textContent = 'Sem conexão: os resultados voltam quando a internet voltar.'; });
+      if (me && !writing) { const v = me.data() || {}; ['a', 'b'].forEach(k => { const f = field(v, k); if (f && f.round === rounds[k]) my[k] = f.opts.filter(x => typeof x === 'string'); }); }
+      renderAll();
+    }, () => ps.forEach(p => { p.q('pmsg').textContent = 'Sem conexão: os resultados voltam quando a internet voltar.'; }));
   } };
 })();
 
