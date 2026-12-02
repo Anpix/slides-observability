@@ -523,51 +523,8 @@ body.fs #notes{bottom:0}
   </svg>
 </section>
 
-<!-- 6 cenarios -->
-<section class="slide" id="s-cenarios" data-n="8" aria-label="Os dois cenários">
-  <div class="pad">
-    <p class="kicker">Nossa stack</p>
-    <h2>Os dois cenários que vão nos acompanhar</h2>
-    <div class="mt rise" id="cenGrid" style="--d:1;position:relative;display:grid;grid-template-columns:220px 96px 1fr;grid-template-rows:auto auto 56px auto auto">
-      <div class="node" id="cenUser" style="grid-column:1;grid-row:2/6;align-self:center;flex:none"><p class="nt">Usuário</p><p class="nd">navegador</p></div>
-      <div id="cenArrBox" style="grid-column:2;grid-row:1/6;position:relative"><svg id="cenArr" style="position:absolute;inset:0;width:96px;height:100%;color:#4d5b7c;overflow:visible" aria-hidden="true"></svg></div>
-      <p class="lane" style="grid-column:3;grid-row:1">Monolito · .NET 8 no IIS</p>
-      <div class="flow" id="cenF1" style="grid-column:3;grid-row:2">
-        <div class="node"><p class="nt">Monolito ASP.NET Core</p><p class="nd">sda.acms.web.main</p></div>
-        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
-        <div class="node"><p class="nt">NHibernate</p><p class="nd">mapeia as entidades e gera o SQL</p></div>
-        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
-        <div class="node"><p class="nt">Distribuído</p><p class="nd">dados das pessoas por servidor regional</p></div>
-        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
-        <div class="node"><p class="nt">SQL Server</p><p class="nd">banco do monolito</p></div>
-      </div>
-      <p class="lane" style="grid-column:3;grid-row:4">APIs satélite · sincronização de entidades</p>
-      <div class="flow" id="cenF2" style="grid-column:3;grid-row:5">
-        <div class="node"><p class="nt">API EntityAdministration</p><p class="nd">atualiza a entidade e publica o evento (EF Core)</p></div>
-        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
-        <div class="node"><p class="nt">MassTransit</p><p class="nd">publica <code style="font-size:19px">UpdatedEntity</code></p></div>
-        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
-        <div class="node"><p class="nt">Amazon SQS</p><p class="nd">fila <code style="font-size:19px">updated-entity</code></p></div>
-        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
-        <div class="node"><p class="nt">API 7vote</p><p class="nd">consome a atualização e grava no PostgreSQL (EF Core)</p></div>
-      </div>
-    </div>
-  </div>
-  <script>
-  (function(){
-    function draw(){
-      var g=document.getElementById('cenGrid'),u=document.getElementById('cenUser'),f1=document.getElementById('cenF1'),f2=document.getElementById('cenF2'),sv=document.getElementById('cenArr');
-      if(!g||!u||!f1||!f2||!sv)return;
-      var top=document.getElementById('cenArrBox').offsetTop,ym=u.offsetTop+u.offsetHeight/2-top,y1=f1.offsetTop+f1.offsetHeight/2-top,y2=f2.offsetTop+f2.offsetHeight/2-top,x0=8,xm=44,x1=88;
-      sv.innerHTML='<path d="M'+x0+' '+ym+'H'+xm+'M'+xm+' '+y1+'V'+y2+'M'+xm+' '+y1+'H'+x1+'M'+xm+' '+y2+'H'+x1+'M'+(x1-8)+' '+(y1-7)+'l8 7-8 7M'+(x1-8)+' '+(y2-7)+'l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none" stroke-linejoin="round"/>';
-    }
-    draw();window.addEventListener('load',draw);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(draw);window.addEventListener('resize',draw);
-  })();
-  </script>
-</section>
-
 <!-- 7 pilares -->
-<section class="slide" id="s-pilares" data-n="9" aria-label="Os três pilares">
+<section class="slide" id="s-pilares" data-n="8" aria-label="Os três pilares">
   <div class="glow" style="width:900px;height:600px;left:-200px;top:-200px;background:#1c3a66"></div>
   <div class="glow" style="width:900px;height:700px;right:-250px;bottom:-300px;background:#3b2f78"></div>
   <div class="pad">
@@ -598,7 +555,7 @@ body.fs #notes{bottom:0}
 </section>
 
 <!-- 8a capa metricas -->
-<section class="slide pcv" id="s-capa-metricas" data-n="10" data-cover="1" data-note="Capa do pilar 1. Anuncio: “Primeiro pilar: métricas.” A pergunta que ele responde é quando e quanto. Sigo direto para o próximo slide." aria-label="Pilar 1: Métricas">
+<section class="slide pcv" id="s-capa-metricas" data-n="9" data-cover="1" data-note="Capa do pilar 1. Anuncio: “Primeiro pilar: métricas.” A pergunta que ele responde é quando e quanto. Sigo direto para o próximo slide." aria-label="Pilar 1: Métricas">
   <div class="glow" style="width:900px;height:900px;right:40px;top:80px;background:var(--m);opacity:.22"></div>
   <div class="pad pc">
     <p class="kicker k-m rise">Pilar 1 de 3</p>
@@ -609,7 +566,7 @@ body.fs #notes{bottom:0}
 </section>
 
 <!-- 8 metricas -->
-<section class="slide" id="s-metricas" data-n="11" aria-label="Métricas: números medidos ao longo do tempo">
+<section class="slide" id="s-metricas" data-n="10" aria-label="Métricas: números medidos ao longo do tempo">
   <div class="pad">
     <p class="kicker k-m">Pilar 1 · Métricas <span class="tag il" style="margin-left:10px">Cenário ilustrativo</span></p>
     <h2>Métricas: números medidos ao longo do tempo</h2>
@@ -636,7 +593,7 @@ trace.masstransit.consume.duration
 </section>
 
 <!-- 9 tipos -->
-<section class="slide" id="s-tipos" data-n="12" aria-label="Os tipos de métrica no Datadog">
+<section class="slide" id="s-tipos" data-n="11" aria-label="Os tipos de métrica no Datadog">
   <div class="pad">
     <p class="kicker k-m">Pilar 1 · Métricas</p>
     <h2>Os tipos de métrica no Datadog</h2>
@@ -657,7 +614,7 @@ trace.masstransit.consume.duration
 </section>
 
 <!-- 10 RED -->
-<section class="slide" id="s-red" data-n="13" aria-label="Por onde começar: RED e saturação">
+<section class="slide" id="s-red" data-n="12" aria-label="Por onde começar: RED e saturação">
   <div class="pad">
     <p class="kicker k-m">Pilar 1 · Métricas</p>
     <h2>Por onde começar: RED + saturação</h2>
@@ -672,7 +629,7 @@ trace.masstransit.consume.duration
 </section>
 
 <!-- 11 o que a métrica não conta -->
-<section class="slide" id="s-naoconta" data-n="14" aria-label="O que a métrica não conta">
+<section class="slide" id="s-naoconta" data-n="13" aria-label="O que a métrica não conta">
   <div class="pad">
     <p class="kicker k-m">Pilar 1 · Métricas</p>
     <h2>Subiu. Mas qual requisição? Em qual parte do código?</h2>
@@ -684,7 +641,7 @@ trace.masstransit.consume.duration
 </section>
 
 <!-- 12a capa traces -->
-<section class="slide pcv" id="s-capa-traces" data-n="15" data-cover="1" data-note="Capa do pilar 2. Anuncio: “Segundo pilar: traces.” A pergunta que ele responde é onde. Sigo direto para o próximo slide." aria-label="Pilar 2: Traces">
+<section class="slide pcv" id="s-capa-traces" data-n="14" data-cover="1" data-note="Capa do pilar 2. Anuncio: “Segundo pilar: traces.” A pergunta que ele responde é onde. Sigo direto para o próximo slide." aria-label="Pilar 2: Traces">
   <div class="glow" style="width:900px;height:900px;right:40px;top:80px;background:var(--t);opacity:.22"></div>
   <div class="pad pc">
     <p class="kicker k-t rise">Pilar 2 de 3</p>
@@ -695,7 +652,7 @@ trace.masstransit.consume.duration
 </section>
 
 <!-- 12 traces -->
-<section class="slide" id="s-traces" data-n="16" aria-label="Traces: a jornada de uma requisição">
+<section class="slide" id="s-traces" data-n="15" aria-label="Traces: a jornada de uma requisição">
   <div class="pad">
     <p class="kicker k-t">Pilar 2 · Traces</p>
     <h2>Traces: a jornada de uma requisição</h2>
@@ -722,7 +679,7 @@ trace.masstransit.consume.duration
 </section>
 
 <!-- 13 trace da auditoria -->
-<section class="slide" id="s-auditoria" data-n="17" aria-label="Trace da Auditoria">
+<section class="slide" id="s-auditoria" data-n="16" aria-label="Trace da Auditoria">
   <div class="pad">
     <div class="tr-head">
       <div>
@@ -760,7 +717,7 @@ trace.masstransit.consume.duration
 </section>
 
 <!-- 13b visa net -->
-<section class="slide" id="s-visanet" data-n="18" aria-label="Outro N+1 real: pagamentos Visa Net">
+<section class="slide" id="s-visanet" data-n="17" aria-label="Outro N+1 real: pagamentos Visa Net">
   <div class="pad">
     <p class="kicker k-t">Traces · outro exemplo real <span class="tag il" style="margin-left:10px">Opcional</span></p>
     <h2>No lote de pagamentos, o mesmo padrão</h2>
@@ -776,7 +733,7 @@ trace.masstransit.consume.duration
 </section>
 
 <!-- 14 async -->
-<section class="slide" id="s-async" data-n="19" aria-label="O trace atravessa a fila">
+<section class="slide" id="s-async" data-n="18" aria-label="O trace atravessa a fila">
   <div class="pad">
     <p class="kicker k-t">Traces · APIs satélite</p>
     <h2>No fluxo assíncrono, o trace atravessa a fila</h2>
@@ -791,7 +748,7 @@ trace.masstransit.consume.duration
 </section>
 
 <!-- 15 dotnet -->
-<section class="slide" id="s-dotnet" data-n="20" aria-label="Como o .NET cria os spans">
+<section class="slide" id="s-dotnet" data-n="19" aria-label="Como o .NET cria os spans">
   <div class="pad">
     <p class="kicker k-t">Pilar 2 · Traces</p>
     <h2>Como o .NET cria os spans sem mudar o código</h2>
@@ -809,7 +766,7 @@ trace.masstransit.consume.duration
 </section>
 
 <!-- 16 agent -->
-<section class="slide" id="s-agent" data-n="21" aria-label="O papel do Agent">
+<section class="slide" id="s-agent" data-n="20" aria-label="O papel do Agent">
   <div class="pad">
     <p class="kicker k-t">Pilar 2 · Traces</p>
     <h2>Do processo até o Datadog: o papel do Agent</h2>
@@ -829,7 +786,7 @@ trace.masstransit.consume.duration
 </section>
 
 <!-- 18a capa logs -->
-<section class="slide pcv" id="s-capa-logs" data-n="22" data-cover="1" data-note="Capa do pilar 3. Anuncio: “Terceiro pilar: logs.” A pergunta que ele responde é por quê. Sigo direto para o próximo slide." aria-label="Pilar 3: Logs">
+<section class="slide pcv" id="s-capa-logs" data-n="21" data-cover="1" data-note="Capa do pilar 3. Anuncio: “Terceiro pilar: logs.” A pergunta que ele responde é por quê. Sigo direto para o próximo slide." aria-label="Pilar 3: Logs">
   <div class="glow" style="width:900px;height:900px;right:40px;top:80px;background:var(--l);opacity:.22"></div>
   <div class="pad pc">
     <p class="kicker k-l rise">Pilar 3 de 3</p>
@@ -840,7 +797,7 @@ trace.masstransit.consume.duration
 </section>
 
 <!-- 18 logs -->
-<section class="slide" id="s-logs" data-n="23" aria-label="Logs: o detalhe do que aconteceu">
+<section class="slide" id="s-logs" data-n="22" aria-label="Logs: o detalhe do que aconteceu">
   <div class="pad">
     <p class="kicker k-l">Pilar 3 · Logs</p>
     <h2>Logs: o detalhe do que aconteceu</h2>
@@ -871,7 +828,7 @@ trace.masstransit.consume.duration
 </section>
 
 <!-- 19 logs praticas -->
-<section class="slide" id="s-logspraticas" data-n="24" aria-label="Logs úteis e que cabem no orçamento">
+<section class="slide" id="s-logspraticas" data-n="23" aria-label="Logs úteis e que cabem no orçamento">
   <div class="pad">
     <p class="kicker k-l">Pilar 3 · Logs</p>
     <h2>Logs úteis, e que cabem no orçamento</h2>
@@ -885,7 +842,7 @@ trace.masstransit.consume.duration
 </section>
 
 <!-- 17 enquete -->
-<section class="slide" id="s-enquete" data-n="25" aria-label="Enquete">
+<section class="slide" id="s-enquete" data-n="24" aria-label="Enquete">
   <div class="glow" style="width:900px;height:700px;right:-250px;top:-250px;background:#3b2f78"></div>
   <div class="pad">
     <p class="kicker">Enquete ao vivo</p>
@@ -904,6 +861,49 @@ trace.masstransit.consume.duration
       </div>
     </div>
   </div>
+</section>
+
+<!-- 6 cenarios -->
+<section class="slide" id="s-cenarios" data-n="25" aria-label="Os dois cenários">
+  <div class="pad">
+    <p class="kicker">Nossa stack</p>
+    <h2>Os dois cenários que vão nos acompanhar</h2>
+    <div class="mt rise" id="cenGrid" style="--d:1;position:relative;display:grid;grid-template-columns:220px 96px 1fr;grid-template-rows:auto auto 56px auto auto">
+      <div class="node" id="cenUser" style="grid-column:1;grid-row:2/6;align-self:center;flex:none"><p class="nt">Usuário</p><p class="nd">navegador</p></div>
+      <div id="cenArrBox" style="grid-column:2;grid-row:1/6;position:relative"><svg id="cenArr" style="position:absolute;inset:0;width:96px;height:100%;color:#4d5b7c;overflow:visible" aria-hidden="true"></svg></div>
+      <p class="lane" style="grid-column:3;grid-row:1">Monolito · .NET 8 no IIS</p>
+      <div class="flow" id="cenF1" style="grid-column:3;grid-row:2">
+        <div class="node"><p class="nt">Monolito ASP.NET Core</p><p class="nd">sda.acms.web.main</p></div>
+        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
+        <div class="node"><p class="nt">API EntityAdministration</p><p class="nd">atualiza a entidade e publica o evento (EF Core)</p></div>
+        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
+        <div class="node"><p class="nt">NHibernate</p><p class="nd">mapeia as entidades e gera o SQL</p></div>
+        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
+        <div class="node"><p class="nt">SQL Server</p><p class="nd">banco do monolito</p></div>
+      </div>
+      <p class="lane" style="grid-column:3;grid-row:4">APIs satélite · sincronização de entidades</p>
+      <div class="flow" id="cenF2" style="grid-column:3;grid-row:5">
+        <div class="node"><p class="nt">API EntityAdministration</p><p class="nd">atualiza a entidade e publica o evento (EF Core)</p></div>
+        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
+        <div class="node"><p class="nt">MassTransit</p><p class="nd">publica <code style="font-size:19px">UpdatedEntity</code></p></div>
+        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
+        <div class="node"><p class="nt">Amazon SQS</p><p class="nd">fila <code style="font-size:19px">updated-entity</code></p></div>
+        <div class="arr"><svg viewBox="0 0 40 20"><path d="M0 10h34M26 3l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none"/></svg></div>
+        <div class="node"><p class="nt">API 7vote</p><p class="nd">consome a atualização e grava no PostgreSQL (EF Core)</p></div>
+      </div>
+    </div>
+  </div>
+  <script>
+  (function(){
+    function draw(){
+      var g=document.getElementById('cenGrid'),u=document.getElementById('cenUser'),f1=document.getElementById('cenF1'),f2=document.getElementById('cenF2'),sv=document.getElementById('cenArr');
+      if(!g||!u||!f1||!f2||!sv)return;
+      var top=document.getElementById('cenArrBox').offsetTop,ym=u.offsetTop+u.offsetHeight/2-top,y1=f1.offsetTop+f1.offsetHeight/2-top,y2=f2.offsetTop+f2.offsetHeight/2-top,x0=8,xm=44,x1=88;
+      sv.innerHTML='<path d="M'+x0+' '+ym+'H'+xm+'M'+xm+' '+y1+'V'+y2+'M'+xm+' '+y1+'H'+x1+'M'+xm+' '+y2+'H'+x1+'M'+(x1-8)+' '+(y1-7)+'l8 7-8 7M'+(x1-8)+' '+(y2-7)+'l8 7-8 7" stroke="currentColor" stroke-width="3" fill="none" stroke-linejoin="round"/>';
+    }
+    draw();window.addEventListener('load',draw);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(draw);window.addEventListener('resize',draw);
+  })();
+  </script>
 </section>
 
 <!-- 20 correlação -->

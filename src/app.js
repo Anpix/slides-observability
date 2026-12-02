@@ -530,12 +530,12 @@ let followers = 0;
 /* ================= timer do apresentador =================
    Só o horário de início fica salvo (live/state.startedAt, e localStorage para offline).
    O tempo é sempre "relógio desta máquina − startedAt"; nada conta no servidor.
-   Tempos previstos por slide vêm do roteiro (29,5 min; o slide 18 é reserva e fica fora da conta). */
+   Tempos previstos por slide vêm do roteiro (29,5 min; o slide 17 é reserva e fica fora da conta). */
 const timer = (() => {
-  const PLAN = { '1': 30, '2': 30, '3': 40, '4': 90, '5': 45, '6': 60, '7': 60, '8': 90, '9': 60, '10': 15, '11': 90, '12': 90, '13': 90, '14': 30, '15': 15, '16': 90, '17': 150, '18': 0, '19': 90, '20': 90, '21': 60, '22': 15, '23': 90, '24': 60, '25': 90, '26': 180, '27': 60, '28': 60, '29': 30 };
-  const RESERVE = { '18': 60 };
+  const PLAN = { '1': 30, '2': 30, '3': 40, '4': 90, '5': 45, '6': 60, '7': 60, '8': 60, '9': 15, '10': 90, '11': 90, '12': 90, '13': 30, '14': 15, '15': 90, '16': 150, '17': 0, '18': 90, '19': 90, '20': 60, '21': 15, '22': 90, '23': 60, '24': 90, '25': 90, '26': 180, '27': 60, '28': 60, '29': 30 };
+  const RESERVE = { '17': 60 };
   const ns = slides.map(s => s.dataset.n);
-  const PIL = {}; [10, 11, 12, 13, 14].forEach(n => PIL[n] = 'pm'); [15, 16, 17, 18, 19, 20, 21].forEach(n => PIL[n] = 'pt'); [22, 23, 24].forEach(n => PIL[n] = 'pl');
+  const PIL = {}; [9, 10, 11, 12, 13].forEach(n => PIL[n] = 'pm'); [14, 15, 16, 17, 18, 19, 20].forEach(n => PIL[n] = 'pt'); [21, 22, 23].forEach(n => PIL[n] = 'pl');
   const budget = ns.map(n => PLAN[n] || 0);
   const start = []; let acc = 0; budget.forEach((b, i) => { start[i] = acc; acc += b; });
   const TOTAL = acc;
