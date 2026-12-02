@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+    function isOwner() { return signedIn() && exists(/databases/$(database)/documents/owners/$(request.auth.uid)); }
+
+    match /owners/{uid} {
+      allow read: if isSelf(uid);
+    }
+
+    match /live/{id} {
+      allow read: if signedIn();
+      allow write: if isOwner();
+    }
+
+    match /notes/{id} {
+      allow read, write: if isOwner();
+    }
+
+    match /votes/{uid} {
+      allow read: if signedIn();
+      allow create, update: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(['round', 'opts', 'at'])
+        && request.resource.data.round is int
+        && request.resource.data.opts is list
+        && request.resource.data.opts.size() <= 4;
+    }
+
+    match /presence/{uid} {
+      allow read: if signedIn();
+      allow create, update: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(['mode', 'at'])
+        && request.resource.data.mode in ['livre', 'acompanhar', 'apresentador'];
+      allow delete: if isSelf(uid);
+    }
+  }
+}
