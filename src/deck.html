@@ -529,28 +529,29 @@ body.fs #notes{bottom:0}
   <div class="glow" style="width:900px;height:700px;right:-250px;bottom:-300px;background:#3b2f78"></div>
   <div class="pad">
     <p class="kicker">Os três pilares</p>
-    <h2>Três sinais, três perguntas diferentes</h2>
+    <h2><span class="p8" style="--p8:.3s">Três sinais,</span> <span class="p8" style="--p8:2.3s">três perguntas diferentes</span></h2>
     <div class="g3" style="margin-top:80px">
-      <article class="card c-m rise" style="min-height:520px">
+      <article class="card c-m p8" style="--p8:3.3s;min-height:520px">
         <p style="font-size:28px;font-weight:700;color:var(--m)">Métricas</p>
         <h3 style="font-size:44px">Quando mudou? Quanto?</h3>
         <p class="small">O painel do carro: velocidade, temperatura, combustível.</p>
         <p class="body" style="margin-top:auto;padding-top:22px;border-top:1px solid var(--line);font-size:24px"><b style="color:var(--m)">No 7vote:</b> o p95 do consumer <code style="font-size:21px">UpdatedEntity</code> foi de 80 ms para 30 s às 14h02.</p>
       </article>
-      <article class="card c-t rise" style="--d:1;min-height:520px">
+      <article class="card c-t p8" style="--p8:5.3s;min-height:520px">
         <p style="font-size:28px;font-weight:700;color:var(--t)">Traces</p>
         <h3 style="font-size:44px">Onde o tempo foi gasto?</h3>
         <p class="small">O GPS do trajeto: cada trecho e quanto ele demorou.</p>
         <p class="body" style="margin-top:auto;padding-top:22px;border-top:1px solid var(--line);font-size:24px"><b style="color:var(--t)">No monolito:</b> a tela de Auditoria levou 7,1 s e fez 4.365 queries do NHibernate.</p>
       </article>
-      <article class="card c-l rise" style="--d:2;min-height:520px">
+      <article class="card c-l p8" style="--p8:7.3s;min-height:520px">
         <p style="font-size:28px;font-weight:700;color:var(--l)">Logs</p>
         <h3 style="font-size:44px">Por que aconteceu?</h3>
         <p class="small">O diário de bordo: o quê, quando e com quais dados.</p>
         <p class="body" style="margin-top:auto;padding-top:22px;border-top:1px solid var(--line);font-size:24px"><b style="color:var(--l)">No 7vote:</b> <code style="font-size:21px">Entidade 4812 não sincronizada: timeout no banco</code>, com o trace_id junto.</p>
       </article>
     </div>
-    <p class="rise" style="--d:4;margin-top:72px;font-size:34px;font-weight:600"><span style="color:var(--m)">A métrica avisa</span> <span style="color:var(--mute);font-weight:400">→</span> <span style="color:var(--t)">o trace localiza</span> <span style="color:var(--mute);font-weight:400">→</span> <span style="color:var(--l)">o log explica</span></p>
+    <p style="margin-top:72px;font-size:34px;font-weight:600"><span class="p8" style="--p8:8.3s"><span style="color:var(--m)">A métrica avisa</span> <span style="color:var(--mute);font-weight:400">→</span></span> <span class="p8" style="--p8:9.8s"><span style="color:var(--t)">o trace localiza</span> <span style="color:var(--mute);font-weight:400">→</span></span> <span class="p8" style="--p8:11.3s;color:var(--l)">o log explica</span></p>
+    <style>#s-pilares span.p8{display:inline-block}.slide.on#s-pilares .p8{animation:p8In 1s cubic-bezier(.2,.7,.2,1) both;animation-delay:var(--p8)}@keyframes p8In{from{opacity:0;transform:translateY(24px)}}@media(prefers-reduced-motion:reduce){.slide.on#s-pilares .p8{animation:none}}</style>
   </div>
 </section>
 
