@@ -325,11 +325,11 @@ drawP95($('#p95a'), 1600, 520);
 // 14: linha do tempo assíncrona (ilustrativa)
 {
   // uma linha, larguras escolhidas para ler (fora de escala): span, espera, span, espera, span
-  const segs = [['sp', 390, 'api-7vote', 'POST /votacoes/{id}/encerrar', '80 ms · UPDATE + INSERT Outbox'], ['gap', 160, '≈ 70 ms<br>na Outbox'], ['sp', 360, 'MassTransit', 'Publish VotacaoEncerrada', '25 ms · SendMessage'], ['gap', 364, '≈ 700 ms na fila do SQS'], ['sp', 390, 'api-committees', 'VotacaoEncerradaConsumer', '200 ms · INSERT Ata']];
+  const segs = [['sp', 460, 'api-entityadministration', 'PUT /entidades/{id}', '60 ms · UPDATE Entidade'], ['sp', 380, 'MassTransit', 'Publish UpdatedEntity', '25 ms · SendMessage'], ['gap', 380, '≈ 700 ms na fila updated-entity'], ['sp', 444, 'api-7vote', 'UpdatedEntityConsumer', '80 ms · UPDATE no PostgreSQL']];
   let x = 0;
   $('#atl').innerHTML = segs.map(s => { const l = x, w = s[1]; x += w;
     return s[0] === 'sp' ? `<p class="who" style="left:${l}px;top:40px">${s[2]}</p><div class="sp" style="left:${l}px;top:80px;width:${w - 8}px;height:110px"><b>${s[3]}</b><span>${s[4]}</span></div>` : `<div class="gap" style="left:${l}px;top:80px;width:${w - 8}px;height:110px">${s[2]}</div>`; }).join('') +
-    `<p class="small" style="position:absolute;left:0;top:220px;font-size:21px">Do encerramento à ATA: cerca de 1,1 s, e só 305 ms disso é trabalho. O resto é espera.</p>`;
+    `<p class="small" style="position:absolute;left:0;top:220px;font-size:21px">Da atualização no EntityAdministration até o 7vote: cerca de 0,9 s, e só 165 ms disso é trabalho. O resto é espera na fila.</p>`;
 }
 
 /* ================= slide 13: trace real da Auditoria ================= */
@@ -419,15 +419,15 @@ drawP95($('#p95a'), 1600, 520);
   const boxes = { chart: $('#cChart'), traces: $('#cTraces'), flame: $('#cFlame'), logs: $('#cLogs') };
   let step20 = 0;
   const TR = [['14:02:11', 30.1], ['14:02:38', 30.1], ['14:02:24', 30.0], ['14:02:51', 30.0], ['14:02:17', 29.9], ['14:02:45', 29.9], ['14:02:33', 29.8]];
-  $('#tlist').innerHTML = TR.map(([t, d], i) => `<button type="button" class="trow${i === 0 ? ' first' : ''}" data-i="${i}"><span class="tm">${t}</span><span><span style="display:block;font-size:19px;margin-bottom:6px">POST /votacoes/{id}/encerrar</span><span class="bb" style="width:${d / 30.1 * 100}%"></span></span><span class="du">${fmt(d, 1)} s</span></button>`).join('');
+  $('#tlist').innerHTML = TR.map(([t, d], i) => `<button type="button" class="trow${i === 0 ? ' first' : ''}" data-i="${i}"><span class="tm">${t}</span><span><span style="display:block;font-size:19px;margin-bottom:6px">consume UpdatedEntity</span><span class="bb" style="width:${d / 30.1 * 100}%"></span></span><span class="du">${fmt(d, 1)} s</span></button>`).join('');
   // flame do trace de 30,1 s (ilustrativo): consulta sem índice estoura o timeout
-  const SP = [[0, 30100, 0, 'api-7vote · POST /votacoes/{id}/encerrar · 30,1 s · 500', 'err'], [20, 30080, 1, 'VotacaoService.Encerrar', ''], [40, 70, 2, 'SELECT Votacao', ''], [90, 29890, 2, 'npgsql · SELECT Votos · 30 s · timeout', 'hot'], [29900, 30060, 2, 'ROLLBACK', 'err']];
+  const SP = [[0, 30100, 0, 'api-7vote · consume UpdatedEntity · 30,1 s · erro', 'err'], [20, 30080, 1, 'UpdatedEntityConsumer.Consume', ''], [40, 70, 2, 'UPDATE entidades', ''], [90, 29890, 2, 'npgsql · UPDATE votacoes · 30 s · timeout', 'hot'], [29900, 30060, 2, 'ROLLBACK', 'err']];
   const FT = 30100;
   const FW = 890;
   $('#fl20').innerHTML = `<div style="position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;font:18px var(--mono);color:var(--mute)"><span>0</span><span>10 s</span><span>20 s</span><span>30 s</span></div>` +
     SP.map(([a, b, row, t, c]) => `<div class="s ${c}" style="left:${a / FT * FW}px;width:${Math.max(6, (b - a) / FT * FW)}px;top:${36 + row * 62}px;${(b - a) / FT * FW < 40 ? 'padding:0;' : ''}" title="${t}">${(b - a) / FT * FW > 120 ? t : ''}</div>`).join('') +
     `<p class="small" style="position:absolute;top:240px;left:0;font-size:19px">em laranja, a consulta que estourou o timeout · depois dela, só o ROLLBACK</p>`;
-  const LG = [['14:02:41.284', 'ERROR', 'var(--bad)', 'Failed executing DbCommand (30.012 ms)<br><em style="color:var(--ink)">SELECT … FROM votos WHERE votacao_id = @p0</em>', ''], ['14:02:41.288', 'ERROR', 'var(--bad)', 'Votacao 4812 não encerrada: transação revertida, VotacaoEncerrada não publicado', 'NpgsqlException → TimeoutException'], ['14:02:41.297', 'ERROR', 'var(--bad)', 'HTTP POST /votacoes/4812/encerrar responded 500 in 30093 ms', '']];
+  const LG = [['14:02:41.284', 'ERROR', 'var(--bad)', 'Failed executing DbCommand (30.012 ms)<br><em style="color:var(--ink)">UPDATE votacoes SET entidade_nome = @p0 WHERE entidade_id = @p1</em>', ''], ['14:02:41.288', 'ERROR', 'var(--bad)', 'Entidade 4812 não sincronizada: transação revertida', 'NpgsqlException → TimeoutException'], ['14:02:41.297', 'WARN', 'var(--l)', 'R-RETRY updated-entity UpdatedEntityConsumer: nova tentativa em 5 s', '']];
   $('#logs').innerHTML = LG.map(([t, lv, c, m, ex]) => `<div class="lg" style="--c:${c}"><span class="t">${t}</span><span class="lv">${lv}</span><span class="msg">${m}${ex ? `<br><em>${ex}</em>` : ''}</span></div>`).join('');
   let chartInfo = null;
   function layout(){
